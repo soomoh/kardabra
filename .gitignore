@@ -20,6 +20,7 @@
 !/playwright.visual.config.ts
 !/public/
 !/scripts/
+!/site/
 !/src/
 !/tests/
 !/tsconfig.json
@@ -35,6 +36,8 @@ node_modules/
 *~
 *.sw[po]
 probe-out.json
+# Claude's working reports (local notes, never published)
+docs/reports/
 
 # Statements are user financial data. Make committing one impossible by accident:
 # ignore every statement-shaped file, then re-allow ONLY the synthetic test

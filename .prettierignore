@@ -1,4 +1,6 @@
 dist/
+dist-sites/
+.wrangler/
 coverage/
 package-lock.json
 .repo-visibility

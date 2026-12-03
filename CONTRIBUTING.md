@@ -8,7 +8,7 @@ network needs a discussion first.
 
 ## Setup
 
-Node 22.13+ or 24+ (CI uses 24).
+Node 22.18+ or 24+ (CI uses 24).
 
 ```bash
 npm install

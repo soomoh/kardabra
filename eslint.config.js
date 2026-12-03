@@ -4,7 +4,13 @@ import reactHooks from 'eslint-plugin-react-hooks';
 
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/node_modules/**'],
+    ignores: [
+      '**/dist/**',
+      'dist-sites/**',
+      '.wrangler/**',
+      'spike/**', // untracked local experiments (gitignored)
+      '**/node_modules/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -18,6 +24,13 @@ export default tseslint.config(
         Buffer: 'readonly',
         URL: 'readonly',
       },
+    },
+  },
+  {
+    // The front page's one script (site/), a classic browser script.
+    files: ['site/public/*.js'],
+    languageOptions: {
+      globals: { document: 'readonly', matchMedia: 'readonly' },
     },
   },
   {

@@ -58,7 +58,7 @@ can be supported.
 ## Run it
 
 Kardabra runs on your own computer. You need [Node.js](https://nodejs.org)
-22.13 or later.
+22.18 or later.
 
 ```bash
 git clone https://github.com/soomoh/kardabra.git
@@ -78,6 +78,33 @@ Bug reports, statement formats and code are all welcome. Please never post
 a real statement: use the masked report from the Import page, or the
 anonymizer described in [CONTRIBUTING.md](CONTRIBUTING.md), which also has
 the setup, tests and how the code is laid out.
+
+## Deploy
+
+For maintainers. Three sites go to Cloudflare Pages, one project each:
+
+| Site                | Pages project   | Built into         |
+| ------------------- | --------------- | ------------------ |
+| `my.kardabra.app`   | `kardabra-app`  | `dist-sites/app/`  |
+| `demo.kardabra.app` | `kardabra-demo` | `dist-sites/demo/` |
+| `kardabra.app`      | `kardabra-www`  | `dist-sites/www/`  |
+
+`npm run build:sites` builds all three (the front page comes from
+`site/`), writes each site's `_headers` (CSP, HSTS, frame protection) and
+checks them; it fails if a header is missing or the front page grows past
+its weight budget. Node 22.18 or later.
+
+To deploy, with a Cloudflare API token that can edit Pages:
+
+```bash
+export CLOUDFLARE_API_TOKEN=...   # never written to a file in the repo
+export CLOUDFLARE_ACCOUNT_ID=...
+npm run deploy
+```
+
+It refuses to start when the working tree has changes, then runs format,
+lint, unit and browser tests and the sites build, and uploads only if all
+pass. Each site's production branch is `main`.
 
 ## License
 
