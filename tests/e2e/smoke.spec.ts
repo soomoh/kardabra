@@ -204,7 +204,15 @@ test('files still locked after name and date of birth ask for the password', asy
   await page.getByRole('button', { name: 'Unlock' }).click();
 
   await expect(page.getByRole('alert')).toContainText('still locked');
-  await expect(page.getByLabel(/last 4 digits/)).toBeVisible();
+  await expect(page.getByLabel(/last 4 digits/)).toBeFocused();
+
+  // A second miss changes nothing on screen, but focus comes back to the
+  // question (it was on Unlock, disabled while trying).
+  await page.getByLabel('Password 1').fill('WRONG123'); // pragma: allowlist secret
+  await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.getByLabel(/last 4 digits/)).toBeFocused();
+  await expect(page.getByRole('alert')).toContainText('still locked');
+
   const fixturePassword = 'JANE2010'; // pragma: allowlist secret
   await page.getByLabel('Password 1').fill(fixturePassword);
   await page.getByRole('button', { name: 'Unlock' }).click();
@@ -722,36 +730,24 @@ test('which card is this: an unreadable card number asks, and the answer applies
   await expect(page.locator('.card-tile')).toHaveCount(2);
 });
 
-test("a transaction export adds only what the statement doesn't already hold", async ({
+test('a transaction download is turned away, not cut into months', async ({
   page,
 }) => {
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Import', exact: true }).click();
-  await page
-    .locator('#statement-file-input')
-    .setInputFiles(
-      fileURLToPath(new URL('../fixtures/pdf_statement.pdf', import.meta.url)),
-    );
-  await page.getByRole('button', { name: /^Import \d+ statements?$/ }).click();
-  await expect(page.locator('.card-grid')).toBeVisible();
-
-  // The statement's three rows, worded the bank's export way with no card
-  // number, plus one from the next cycle.
-  const exported = [
+  // Rows with no statement date, due date or total: a net-banking download.
+  const download = [
     ['Date', 'Description', 'Amount', 'Type'],
     ['20/09/2025', 'CAFE MOCHA REF1', '1500', 'Dr'],
-    ['22/09/2025', 'PAYMENT THANK YOU', '5000', 'Cr'],
-    ['25/09/2025', 'BOOK NOOK REF2', '450.50', 'Dr'],
+    ['25/10/2025', 'BOOK NOOK REF2', '450.50', 'Dr'],
     ['10/11/2025', 'GROCER REF3', '800', 'Dr'],
   ];
-  await page.getByRole('link', { name: 'Import', exact: true }).click();
+  await page.goto('/#/import');
   await page
     .locator('#statement-file-input')
-    .setInputFiles(pdfUpload('export.pdf', exported));
-  await page.getByLabel(/Which card/).selectOption({ index: 1 });
-  await expect(page.getByText('Already imported').first()).toBeVisible();
-  // An export prints no due date: asked once for the card.
-  await page.getByRole('spinbutton', { name: /Due day/ }).fill('9');
-  await page.getByRole('button', { name: 'Import 1 statement' }).click();
-  await expect(page.getByRole('status')).toContainText('Imported 1 statement');
+    .setInputFiles(pdfUpload('download.pdf', download));
+  await expect(
+    page.getByText(/no statement date, due date or total/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /^Import \d+ statements?$/ }),
+  ).toHaveCount(0);
 });

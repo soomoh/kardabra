@@ -201,6 +201,28 @@ describe('table shapes', () => {
     ]);
   });
 
+  it('a dated row whose amount cannot be read is reported, never dropped silently', () => {
+    const r = parse([
+      H3,
+      ['05/11/2025', 'SHOP A', '100.00'],
+      ['06/11/2025', 'SHOP B', '1,234.5.0'],
+      ['', 'MUMBAI IN', ''], // SHOP B's wrapped line, not SHOP A's
+      ['07/11/2025', 'BALANCE B/F', ''], // blank: no money moved, no warning
+      ['08/11/2025', 'SHOP D', '400.00'],
+    ]);
+    expect(r.transactions.map((t) => [t.payee, t.amount])).toEqual([
+      ['SHOP A', -100],
+      ['SHOP D', -400],
+    ]);
+    expect(r.warnings).toEqual([
+      {
+        kind: 'skipped-row',
+        row: 2,
+        reason: 'unreadable amount "1,234.5.0" on "SHOP B"',
+      },
+    ]);
+  });
+
   it('wrapped description continuation row is glued to the previous payee', () => {
     const r = parse([
       H3,

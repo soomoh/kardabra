@@ -87,6 +87,10 @@ describe('bankFromFileName', () => {
     ['4000XXXXXXXXXX00_01-01-2025_1.pdf', 'hdfc'],
     ['Credit Card Statement.pdf', 'axis'],
     ['Credit Card Statement (1).pdf', 'axis'],
+    // Renamed as a repeat in one batch (import/read.ts uniqueFileNames).
+    ['8813129404745270_17012026 (2).pdf', 'sbi'],
+    ['4111XXXXXXXX1111_000001_Retail_Coral_NORM (2).pdf', 'icici'],
+    ['4000XXXXXXXXXX00_01-01-2025_1 (3).pdf', 'hdfc'],
     ['statement.pdf', null],
     ['South Indian Bank.pdf', null],
   ] as const)('%s → %s', (name, bank) => {

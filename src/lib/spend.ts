@@ -96,7 +96,7 @@ function matchOverride(
 }
 
 /** What a statement's payment is expected to clear, read off the PRIOR
- * statement: its Total Amount Due, or its spend when the export carried no
+ * statement: its Total Amount Due, or its spend when the statement gave no
  * total (the best proxy for what was owed). null when unknown. */
 export function expectedDue(
   priorTotalDue: number | undefined,

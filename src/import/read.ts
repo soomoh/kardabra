@@ -29,6 +29,29 @@ import {
 } from '../lib/pdfPassword';
 import type { ParseResult } from './plan';
 
+/** The batch's file names, made unique: a repeat gets " (2)", " (3)" … before
+ * its extension. Everything from the plan to Remove and the card questions
+ * is keyed by file name, and two banks can both send "Statement.pdf". */
+export function uniqueFileNames(names: readonly string[]): string[] {
+  const taken = new Set(names);
+  const seen = new Set<string>();
+  return names.map((name) => {
+    if (!seen.has(name)) {
+      seen.add(name);
+      return name;
+    }
+    const dot = name.lastIndexOf('.');
+    const [stem, ext] =
+      dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+    let n = 2;
+    while (taken.has(`${stem} (${n})${ext}`)) n++;
+    const unique = `${stem} (${n})${ext}`;
+    taken.add(unique);
+    seen.add(unique);
+    return unique;
+  });
+}
+
 /** Statements are a few hundred kB, scanned PDFs a few MB. Anything far
  * beyond is not a statement, and reading it could freeze the tab. */
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;

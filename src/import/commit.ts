@@ -21,7 +21,6 @@ import {
   getCard,
   getTransactionsForCard,
   putCard,
-  removeMatchingTransactions,
   putPdfPassword,
   putStatementWithTransactions,
   upsertCycle,
@@ -314,12 +313,6 @@ export async function commitImport(
     ) {
       feeCharged.add(card.id);
     }
-    // Exports that also hold these rows (under another month) give them up,
-    // so nothing is counted twice; their other rows stay. After the write,
-    // so a failure can double count but never lose a row.
-    for (const trimmed of outcome.trims ?? []) {
-      await removeMatchingTransactions(db, trimmed.id, parsed.transactions);
-    }
     // After the statement: a password is kept only for a file that landed.
     await rememberPassword(parsed.fileName, card.id);
 
@@ -377,7 +370,7 @@ function buildCycleRecord(
   // Spend = debits minus cashback/refund-style credits, with the
   // identified bill-payment SET excluded (see lib/spend.ts for the
   // classification ladder and its safety reasoning). Always computable
-  // even when the bank's export carries no summary block at all — the
+  // even when the statement's summary block wasn't read — the
   // dashboard shows it as "Spent this cycle ₹X" when totalDue is absent, which is
   // honest (spend is a fact) where inventing a bill amount would not be.
   //

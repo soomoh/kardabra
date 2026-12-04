@@ -52,7 +52,7 @@ export interface PaymentFacts {
  *      with zero purchases and no bill figure has nothing to pay (any
  *      unpaid carry-forward from before would appear in this statement's
  *      own transactions as a balance line or in its total, which this
- *      bank's export doesn't carry — so "no spend" is the best available
+ *      statement's summary didn't give — so "no spend" is the best available
  *      evidence of "nothing due").
  *
  * Everything that counts, sums, or warns must go through this predicate,

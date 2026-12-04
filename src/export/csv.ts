@@ -78,8 +78,7 @@ function money(value: number): string {
 }
 
 /** The statement's closing balance in the export's sign: a credit balance
- * positive, an amount due negative; empty when the statement states neither
- * (a transaction export).
+ * positive, an amount due negative; empty when the statement states neither.
  *
  * Banks round the printed total to the rupee (HDFC prints 7161.94 as "7162")
  * but carry the exact balance into the next statement's opening, so a
@@ -113,7 +112,7 @@ function closingBalance(
 }
 
 /** The last day a card's statement covers: its printed date, else (a
- * transaction export) its latest transaction. Null when it has neither. */
+ * statement missing its date) its latest transaction. Null when it has neither. */
 function statementEnd(
   statement: StatementRecord,
   txns: TransactionRecord[],

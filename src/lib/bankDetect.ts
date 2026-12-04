@@ -58,7 +58,12 @@ export const BANK_NAMES: Record<Bank, string> = {
 };
 
 export function bankFromFileName(fileName: string): Bank | null {
-  const base = fileName.split(/[\\/]/).pop() ?? fileName;
+  // A repeat in one batch is renamed "x (2).pdf" (import/read.ts
+  // uniqueFileNames): match on the bank's own name.
+  const base = (fileName.split(/[\\/]/).pop() ?? fileName).replace(
+    / \(\d+\)(\.[^.]+)$/,
+    '$1',
+  );
   for (const { bank, pattern } of NAME_RULES) {
     if (pattern.test(base)) return bank;
   }

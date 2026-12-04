@@ -10,8 +10,8 @@ import type { UnlockInput } from '../import/read';
 
 interface PasswordStepProps {
   fileNames: string[];
-  /** A previous attempt left these files locked. */
-  retry: boolean;
+  /** Attempts that left these files locked; 0 before the first. */
+  failedAttempts: number;
   unlocking: boolean;
   /** Files tried so far while unlocking. */
   progress?: { done: number; total: number };
@@ -35,7 +35,7 @@ interface PasswordStepProps {
  */
 function PasswordStep({
   fileNames,
-  retry,
+  failedAttempts,
   unlocking,
   progress,
   onUnlock,
@@ -53,11 +53,14 @@ function PasswordStep({
   // so the new field is announced (the revealing button itself unmounts).
   const focusNewPassword = useRef(false);
 
-  // A retry reveals the last-4 field: move focus to it so the new question
-  // is noticed (and announced), not just appended below the fold.
+  const retry = failedAttempts > 0;
+  // Each failed attempt moves focus to the last-4 field, so the question is
+  // noticed, not just appended below the fold. Keyed on the count, not a
+  // flag: a second failure changes nothing else, and focus was on the
+  // Unlock button, disabled while unlocking.
   useEffect(() => {
-    if (retry) last4Ref.current?.focus();
-  }, [retry]);
+    if (failedAttempts > 0) last4Ref.current?.focus();
+  }, [failedAttempts]);
 
   const dob = parseDob(dobText);
   const [dobLeft, setDobLeft] = useState(false);
@@ -139,7 +142,8 @@ function PasswordStep({
         )}
         {retry && (
           <div className="callout">
-            <p role="alert">
+            {/* Remounted per attempt, so the same words are announced again. */}
+            <p role="alert" key={failedAttempts}>
               {count === 1 ? 'One file is' : `${count} files are`} still locked.
               Some banks, like SBI, also use your card’s last 4 digits. Add
               them, or enter the password if you know it.
@@ -227,16 +231,17 @@ function PasswordStep({
               canSubmit || unlocking ? undefined : 'unlock-needs'
             }
           >
-            {!unlocking
-              ? 'Unlock'
-              : progress === undefined || progress.total < 2
-                ? 'Unlocking…'
-                : `Unlocking ${progress.done} of ${progress.total}…`}
+            {unlocking ? unlockingLabel(progress) : 'Unlock'}
           </button>
           <button type="button" onClick={onSkip} disabled={unlocking}>
             Skip {count === 1 ? 'this file' : 'these files'}
           </button>
         </div>
+        {/* A disabled button's new label isn't announced; this is, once
+            (per-file counts would be read out one by one). */}
+        <p role="status" className="visually-hidden">
+          {unlocking ? 'Unlocking…' : ''}
+        </p>
         {/* A disabled button says why. */}
         {!canSubmit && !unlocking && (
           <p id="unlock-needs" className="field-hint">
@@ -266,3 +271,9 @@ function PasswordStep({
 }
 
 export default PasswordStep;
+
+function unlockingLabel(progress?: { done: number; total: number }): string {
+  return progress === undefined || progress.total < 2
+    ? 'Unlocking…'
+    : `Unlocking ${progress.done} of ${progress.total}…`;
+}

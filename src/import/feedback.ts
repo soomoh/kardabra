@@ -49,6 +49,7 @@ const UNDERSTOOD_REJECTIONS: StatementErrorKind[] = [
   'too-large', // never read, so there is nothing to diagnose
   'not-pdf', // not a statement format Kardabra reads
   'pdf-no-text', // scanned: there is no text for a parser rule to read
+  // Not 'no-summary': it is also a real statement whose summary we missed.
 ];
 
 /** The plan's files Kardabra genuinely couldn't read, as report entries. */

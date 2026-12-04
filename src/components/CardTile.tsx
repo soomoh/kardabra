@@ -35,8 +35,8 @@ type TileMode =
  * events up); the tile only owns which mode it's displaying.
  *
  * What the tile deliberately does NOT show: the card's last-4 digits and
- * the statement minimum-due. Both are unavailable for some banks (ICICI
- * web exports carry no readable card number; not every statement states
+ * the statement minimum-due. Both are unavailable for some banks (some
+ * statements carry no readable card number; not every statement states
  * a minimum), and a field that appears on some tiles and not others reads
  * as broken. The rule is "show it for every card or for none": the
  * nickname identifies the card, and the full per-statement detail

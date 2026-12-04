@@ -138,6 +138,7 @@ describe('planImport — pure planning, no writes', () => {
 
   it('falls back to the latest transaction date when no statement date exists', () => {
     const p = parsed({
+      summary: { paymentDueDateISO: '2025-10-15' },
       transactions: [
         { dateISO: '2025-09-02', payee: 'A', amount: -1 },
         { dateISO: '2025-09-28', payee: 'B', amount: -1 },

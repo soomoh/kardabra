@@ -22,7 +22,8 @@ export type StatementErrorKind =
   | 'not-pdf' // the file doesn't open with the PDF signature
   | 'too-large' // over the size cap (import/read.ts MAX_FILE_BYTES); never read
   | 'pdf-locked' // a password-protected PDF the user chose not to unlock
-  | 'pdf-no-text'; // a PDF with no text layer (scanned): nothing to read
+  | 'pdf-no-text' // a PDF with no text layer (scanned): nothing to read
+  | 'no-summary'; // rows but no statement date, due date or total (import/plan.ts)
 
 export class StatementError extends Error {
   readonly kind: StatementErrorKind;

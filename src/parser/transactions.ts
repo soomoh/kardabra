@@ -198,7 +198,17 @@ export function extractTransactionsWithWarnings(
     }
     const amount = table.signedAmount(row, decimal);
     if (amount === null) {
-      continue; // no money moved (blank amount, "B/F" line)
+      // Digits we can't read as an amount ("1,234.5.0") are a transaction
+      // lost, so say so; a blank cell ("B/F" line) is no money moved.
+      if (/\d/.test(cleanText(row[table.amtCol]))) {
+        warnings.push({
+          kind: 'skipped-row',
+          row: rowIndex,
+          reason: `unreadable amount ${JSON.stringify(cleanText(row[table.amtCol]))} on "${description}"`,
+        });
+        canContinue = false; // a wrapped line below is this row's, not the last
+      }
+      continue;
     }
     txns.push({ dateISO, payee: description, amount });
     canContinue = true;

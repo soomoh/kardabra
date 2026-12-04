@@ -4,7 +4,7 @@ import { describeDbError, useDb, useReportError } from '../db/DbProvider';
 import PasswordStep from './PasswordStep';
 import ImportReview from './ImportReview';
 import { useDataVersion } from '../context/DataVersionContext';
-import { getAllCards, getAllStatements, getAllTransactions } from '../db/db';
+import { getAllCards, getAllStatements } from '../db/db';
 import type { CardRecord } from '../db/schema';
 import { planImport, type ParseResult, type FileOutcome } from '../import/plan';
 import { commitImport, type CommitUserInput } from '../import/commit';
@@ -15,6 +15,7 @@ import {
   MAX_FILE_BYTES,
   skippedLockedResults,
   tooLargeResult,
+  uniqueFileNames,
   unlockFiles,
   type InputFile,
   type UnlockInput,
@@ -46,7 +47,8 @@ type ImportState =
       passwordPatterns: Map<string, string>;
       /** Passwords the user asked to remember, already encrypted. */
       sealedPasswords: Map<string, Sealed>;
-      retry: boolean;
+      /** Unlock attempts that left files locked (0: none yet). */
+      failedAttempts: number;
       unlocking: boolean;
     }
   | ({ stage: 'planned'; commitError?: string } & Plan)
@@ -101,19 +103,22 @@ function ImportPage({ navigate }: ImportPageProps) {
     setState({ stage: 'reading' });
     const inputs: InputFile[] = [];
     const unreadable: ParseResult[] = [];
-    for (const file of Array.from(files)) {
+    const list = Array.from(files);
+    const names = uniqueFileNames(list.map((f) => f.name));
+    for (const [i, file] of list.entries()) {
+      const name = names[i];
       // Checked on the size the browser reports, before reading anything.
       if (file.size > MAX_FILE_BYTES) {
-        unreadable.push(tooLargeResult(file.name));
+        unreadable.push(tooLargeResult(name));
         continue;
       }
       try {
         inputs.push({
-          name: file.name,
+          name,
           bytes: new Uint8Array(await file.arrayBuffer()),
         });
       } catch (error) {
-        unreadable.push({ fileName: file.name, error });
+        unreadable.push({ fileName: name, error });
       }
     }
     setProgress({ done: 0, total: inputs.length });
@@ -146,7 +151,7 @@ function ImportPage({ navigate }: ImportPageProps) {
         locked,
         passwordPatterns: new Map(),
         sealedPasswords: new Map(),
-        retry: false,
+        failedAttempts: 0,
         unlocking: false,
       });
       return;
@@ -195,7 +200,7 @@ function ImportPage({ navigate }: ImportPageProps) {
         locked: unlocked.stillLocked,
         passwordPatterns,
         sealedPasswords,
-        retry: true,
+        failedAttempts: locked.failedAttempts + 1,
         unlocking: false,
       });
       return;
@@ -246,7 +251,6 @@ function ImportPage({ navigate }: ImportPageProps) {
       cards,
       await getAllStatements(db),
       assignments,
-      await getAllTransactions(db),
     );
     return { outcomes, cards };
   }
@@ -431,7 +435,7 @@ function ImportPage({ navigate }: ImportPageProps) {
         {title}
         <PasswordStep
           fileNames={state.locked.map((f) => f.name)}
-          retry={state.retry}
+          failedAttempts={state.failedAttempts}
           unlocking={state.unlocking}
           progress={progress}
           onUnlock={(input, remember) =>

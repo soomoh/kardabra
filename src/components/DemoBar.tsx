@@ -4,6 +4,7 @@ import { useDataVersion } from '../context/DataVersionContext';
 import { loadSampleData, resetSampleData } from '../sample/sample';
 import { APP_URL } from '../lib/sites';
 import type { View } from '../lib/route';
+import { useDocumentTitle } from './useDocumentTitle';
 
 /** The demo site's banner, on every page: says the data is made up, links
  * to the real app, and resets the demo. It also keeps the sample card
@@ -65,6 +66,7 @@ function DemoBar({ navigate }: { navigate: (view: View) => void }) {
 /** The demo's Import page: no import here, so nothing real is stranded on
  * the demo site; the way to the real app instead. */
 export function DemoImportOff() {
+  useDocumentTitle('Import is off in the demo');
   return (
     <div className="empty-state">
       <h1>Import is off in the demo</h1>

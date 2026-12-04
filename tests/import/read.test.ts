@@ -13,6 +13,7 @@ import {
   readStatementFiles,
   skippedLockedResults,
   unlockFiles,
+  uniqueFileNames,
   type InputFile,
   type PdfReader,
 } from '../../src/import/read';
@@ -284,5 +285,59 @@ describe('progress', () => {
       [1, 2],
       [2, 2],
     ]);
+  });
+});
+
+describe('file names in one batch', () => {
+  it('a repeated name gets a number before its extension', () => {
+    expect(
+      uniqueFileNames([
+        'Statement.pdf',
+        'Statement.pdf',
+        'Statement (2).pdf',
+        'Statement.pdf',
+        'notes',
+        'notes',
+      ]),
+    ).toEqual([
+      'Statement.pdf',
+      'Statement (3).pdf', // "(2)" is already another file's name
+      'Statement (2).pdf',
+      'Statement (4).pdf',
+      'notes',
+      'notes (2)',
+    ]);
+  });
+
+  // Everything after reading is keyed by file name: of two cards'
+  // statements both called Statement.pdf, one was dropped as a duplicate.
+  it('two different cards sent as Statement.pdf stay two cards', async () => {
+    const other = noCardNumberRows.map((row) =>
+      row[1] === 'GROCERY MART' ? [row[0], 'BOOK NOOK', '420.00', 'Dr'] : row,
+    );
+    const names = uniqueFileNames(['Statement.pdf', 'Statement.pdf']);
+    const read = await readStatementFiles(
+      [written(names[0], noCardNumberRows), written(names[1], other)],
+      readPdf,
+    );
+    const outcomes = planImport(read.results, [], []);
+    expect(outcomes.map((o) => o.kind)).toEqual([
+      'new-statement',
+      'new-statement',
+    ]);
+    const db = await openKardabraDb();
+    await commitImport(db, outcomes, {
+      nicknames: new Map([
+        ['new:Statement.pdf', 'One'],
+        ['new:Statement (2).pdf', 'Two'],
+      ]),
+      dueDays: new Map([
+        ['new:Statement.pdf', 9],
+        ['new:Statement (2).pdf', 9],
+      ]),
+    });
+    expect(await getAllCards(db)).toHaveLength(2);
+    db.close();
+    indexedDB.deleteDatabase('kardabra');
   });
 });

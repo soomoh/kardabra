@@ -30,6 +30,7 @@ test('demo: opens on the sample card, resets, and takes no real data', async ({
   await expect(
     page.getByRole('heading', { name: 'Import is off in the demo' }),
   ).toBeVisible();
+  await expect(page).toHaveTitle('Import is off in the demo · Kardabra');
   await expect(page.locator('#statement-file-input')).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Your data', exact: true }).click();

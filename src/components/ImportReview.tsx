@@ -431,13 +431,8 @@ function CardGroup({
       >
         <summary>{statements}</summary>
         <ul className="plan-list">
-          {group.outcomes.map((outcome, index) => {
+          {group.outcomes.map((outcome) => {
             const fileName = outcomeFileName(outcome);
-            // An export cut into months shows a row per month; the file's
-            // Remove and "Which card is this?" go on its first row only.
-            const firstOfFile = !group.outcomes
-              .slice(0, index)
-              .some((o) => outcomeFileName(o) === fileName);
             const { month, year } = periodAxisLabel(outcome.period);
             const due = outcome.parsed.summary.paymentDueDateISO;
             return (
@@ -466,45 +461,13 @@ function CardGroup({
                       <span className="badge">{duplicateLabel(outcome)}</span>
                     )}
                   </div>
-                  {outcome.alreadyImported !== undefined &&
-                    (outcome.kind === 'new-statement' ||
-                      outcome.adds !== undefined) && (
-                      <p className="plan-row-note">
-                        {leftOutNote(outcome.alreadyImported)}
-                      </p>
-                    )}
-                  {outcome.kind === 'duplicate' &&
-                    outcome.notAdded !== undefined && (
-                      <p className="plan-row-note">
-                        {notAddedNote(
-                          outcome.notAdded,
-                          outcome.alreadyIn ??
-                            `your ${monthLabel(outcome.period)} statement (${outcome.previous?.fileName ?? ''})`,
-                        )}
-                      </p>
-                    )}
-                  {outcome.trims !== undefined && (
-                    <p className="plan-row-note">{trimsNote(outcome.trims)}</p>
-                  )}
-                  {outcome.kind === 'duplicate' &&
-                    outcome.exportRowsDropped !== undefined &&
-                    outcome.previous !== undefined && (
-                      <p className="plan-row-note">
-                        {droppedNote(
-                          outcome.previous.fileName,
-                          outcome.exportRowsDropped,
-                        )}
-                      </p>
-                    )}
                 </div>
-                {firstOfFile && (
-                  <RemoveButton
-                    fileName={fileName}
-                    disabled={disabled}
-                    onRemove={onRemove}
-                  />
-                )}
-                {firstOfFile && questions.has(fileName) && (
+                <RemoveButton
+                  fileName={fileName}
+                  disabled={disabled}
+                  onRemove={onRemove}
+                />
+                {questions.has(fileName) && (
                   <WhichCard
                     fileName={fileName}
                     last4={outcome.parsed.last4}
@@ -606,43 +569,10 @@ function missingText(cardsToChoose: number, dueDays: number): string {
   return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)} to import.`;
 }
 
-/** A piece of an export, some of whose rows are already stored. */
-function leftOutNote(count: number): string {
-  return `${count === 1 ? '1 transaction is' : `${count} transactions are`} already here, so ${count === 1 ? 'it was' : 'they were'} left out.`;
-}
-
-/** Export rows for a month whose statement doesn't hold them. */
-function notAddedNote(count: number, statement: string): string {
-  return `${count === 1 ? '1 transaction here isn’t' : `${count} transactions here aren’t`} in ${statement}, which covers this month, so ${count === 1 ? 'it wasn’t' : 'they weren’t'} added.`;
-}
-
-/** Exports that give this statement's rows up when it's imported. */
-function trimsNote(trims: { period: string; fileName: string }[]): string {
-  const names = trims
-    .map((t) => `${t.fileName} (${monthLabel(t.period)})`)
-    .join(', ');
-  return `Some of these transactions are also in ${names}. They’ll be kept here only, so nothing is counted twice.`;
-}
-
-/** A statement replacing an export filed under the same month. */
-function droppedNote(fileName: string, dropped: number): string {
-  return `Replaces ${fileName}. ${dropped === 1 ? '1 of its transactions isn’t' : `${dropped} of its transactions aren’t`} in this statement and will be removed. If they belong to another month, that month’s statement brings them in.`;
-}
-
-function monthLabel(period: string): string {
-  const { month, year } = periodAxisLabel(period);
-  return year === '' ? month : `${month} ${year}`;
-}
-
 /** Plain words for why a file won't be written (or will replace one). */
 function duplicateLabel(
   outcome: Extract<FileOutcome, { kind: 'duplicate' }>,
 ): string {
-  if (outcome.alreadyIn !== undefined) return `Already in ${outcome.alreadyIn}`;
-  if (outcome.adds !== undefined) {
-    return `Adds ${outcome.adds} new ${outcome.adds === 1 ? 'transaction' : 'transactions'}`;
-  }
-  if (outcome.notAdded !== undefined) return 'This month’s statement is here';
   if (outcome.inBatch) return 'Same month as another file, so not added';
   if (outcome.supersedes) return 'Replaces the copy already here';
   return 'Already imported';
