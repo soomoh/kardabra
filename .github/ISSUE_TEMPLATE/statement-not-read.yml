@@ -1,0 +1,40 @@
+name: A statement isn't read correctly
+description: Kardabra rejected a statement, or read wrong amounts, dates or totals.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never attach a real statement, or a screenshot of one.** Statements
+        hold your name, card digits and spending. To share a layout, run the
+        anonymizer first (`npm run anonymize -- statement.pdf`, see
+        CONTRIBUTING.md), read its report, and attach only its output.
+  - type: input
+    id: bank
+    attributes:
+      label: Bank and card
+      placeholder: e.g. HDFC Bank, Millennia
+    validations:
+      required: true
+  - type: dropdown
+    id: what
+    attributes:
+      label: What happened
+      options:
+        - The file was rejected
+        - Transactions are missing or wrong
+        - The total, due date or statement date is missing or wrong
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: The message Kardabra showed, and what you expected instead. No real names, card numbers or amounts.
+  - type: checkboxes
+    id: no-real-data
+    attributes:
+      label: Privacy
+      options:
+        - label: I haven't attached a real statement or anything copied from one.
+          required: true

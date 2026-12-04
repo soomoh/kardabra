@@ -2,7 +2,9 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { randomBytes } from 'node:crypto';
 import {
+  APP_STARTUP_BUDGET,
   FRONT_PAGE_BUDGET,
   FRONT_PAGE_CSP,
   REQUIRED_HEADERS,
@@ -186,6 +188,48 @@ describe('checkSite', () => {
     );
     // The font counts in full; the page adds its compressed size on top.
     expect(Number(match?.[1])).toBeGreaterThan(FRONT_PAGE_BUDGET);
+  });
+
+  it("refuses an app whose startup code is over budget; lazy chunks don't count", () => {
+    // Random text barely compresses, so it stands in for minified code.
+    const code = (bytes: number) => randomBytes(bytes).toString('base64');
+    const page = (script: string) =>
+      appPage.replace(
+        '</head>',
+        `<script type="module" src="/assets/${script}"></script></head>`,
+      );
+    const lean = site({
+      'index.html': page('index.js'),
+      'assets/index.js': code(APP_STARTUP_BUDGET / 2),
+      'assets/pdf.js': code(APP_STARTUP_BUDGET * 2), // loaded on first use
+      _headers: headersFile(APP_CSP),
+    });
+    expect(checkSite(lean)).toEqual([]);
+    const heavy = site({
+      'index.html': page('index.js'),
+      'assets/index.js': code(APP_STARTUP_BUDGET * 2),
+      _headers: headersFile(APP_CSP),
+    });
+    expect(checkSite(heavy)).toEqual([
+      expect.stringMatching(
+        new RegExp(
+          `startup code is \\d+ bytes, over its ${APP_STARTUP_BUDGET}-byte budget$`,
+        ),
+      ),
+    ]);
+  });
+
+  it('names a linked file missing from the build', () => {
+    const dir = site({
+      'index.html': appPage.replace(
+        '</head>',
+        '<link rel="stylesheet" href="/assets/gone.css"></head>',
+      ),
+      _headers: headersFile(APP_CSP),
+    });
+    expect(checkSite(dir)).toEqual([
+      `${dir}: index.html links /assets/gone.css, which is missing`,
+    ]);
   });
 
   it('counts text as served, compressed, so words stay cheap', () => {

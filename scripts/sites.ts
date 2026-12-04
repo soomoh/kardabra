@@ -62,6 +62,13 @@ export const FRONT_PAGE_CSP = [
  */
 export const FRONT_PAGE_BUDGET = 120_000;
 
+/**
+ * The app's startup code, gzipped: the page and the scripts and styles it
+ * links (pdf.js and fonts load later, on use). About 128 kB when set
+ * (2026-12-04, audit); the headroom is for features, not for a library.
+ */
+export const APP_STARTUP_BUDGET = 150_000;
+
 /** Served compressed by the host; everything else is already compressed. */
 const TEXT_FILES = new Set(['.html', '.css', '.js', '.svg', '.json', '.txt']);
 
@@ -178,7 +185,17 @@ export function checkSite(dir: string, frontPage = false): string[] {
   ) {
     problems.push(`${dir}: _headers puts the CSP on /sw.js`);
   }
-  if (!frontPage) return problems;
+  if (!frontPage) {
+    const weight = appStartupWeight(dir);
+    if (typeof weight === 'string') {
+      problems.push(`${dir}: ${weight}`);
+    } else if (weight > APP_STARTUP_BUDGET) {
+      problems.push(
+        `${dir}: startup code is ${weight} bytes, over its ${APP_STARTUP_BUDGET}-byte budget`,
+      );
+    }
+    return problems;
+  }
 
   // Links out (<a href>) are fine; any other attribute naming another site
   // (`https://` or protocol-relative `//`) is something the page fetches.
@@ -206,6 +223,22 @@ export function checkSite(dir: string, frontPage = false): string[] {
     );
   }
   return problems;
+}
+
+/** Gzipped bytes of index.html and the local scripts and styles it links;
+ * a linked file missing from the build is a problem, not a crash. */
+export function appStartupWeight(dir: string): number | string {
+  const html = readFileSync(join(dir, 'index.html'));
+  const linked = [
+    ...html.toString('utf8').matchAll(/(?:src|href)="\/([^"]+\.(?:js|css))"/g),
+  ].map((m) => m[1]);
+  const missing = linked.find((name) => !existsSync(join(dir, name)));
+  if (missing !== undefined)
+    return `index.html links /${missing}, which is missing`;
+  return [html, ...linked.map((name) => readFileSync(join(dir, name)))].reduce(
+    (sum, bytes) => sum + gzipSync(bytes, { level: 9 }).length,
+    0,
+  );
 }
 
 /**

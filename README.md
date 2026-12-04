@@ -59,7 +59,7 @@ statement's layout so it can be supported, use the anonymizer described in
 ## Run it
 
 Kardabra runs on your own computer. You need [Node.js](https://nodejs.org)
-22.18 or later.
+22.18+ or 24+.
 
 ```bash
 git clone https://github.com/soomoh/kardabra.git
@@ -92,8 +92,8 @@ For maintainers. Three sites go to Cloudflare Pages, one project each:
 
 `npm run build:sites` builds all three (the front page comes from
 `site/`), writes each site's `_headers` (CSP, HSTS, frame protection) and
-checks them; it fails if a header is missing or the front page grows past
-its weight budget. Node 22.18 or later.
+checks them; it fails if a header is missing or the front page or the
+app's startup code grows past its weight budget. Node 22.18+ or 24+.
 
 To deploy, with a Cloudflare API token that can edit Pages:
 
