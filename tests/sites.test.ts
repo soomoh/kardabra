@@ -176,10 +176,27 @@ describe('checkSite', () => {
       'assets/big.woff2': 'x'.repeat(FRONT_PAGE_BUDGET),
       _headers: headersFile(FRONT_PAGE_CSP),
     });
-    const weight = FRONT_PAGE_BUDGET + frontPage.length;
-    expect(checkSite(dir, true)).toEqual([
-      `${dir}: front page is ${weight} bytes, over its ${FRONT_PAGE_BUDGET}-byte budget`,
-    ]);
+    const problems = checkSite(dir, true);
+    expect(problems).toHaveLength(1);
+    const match = problems[0].match(
+      new RegExp(
+        `front page is (\\d+) bytes, over its ${FRONT_PAGE_BUDGET}-byte budget$`,
+      ),
+    );
+    // The font counts in full; the page adds its compressed size on top.
+    expect(Number(match?.[1])).toBeGreaterThan(FRONT_PAGE_BUDGET);
+  });
+
+  it('counts text as served, compressed, so words stay cheap', () => {
+    // 2.5× the budget of plain text gzips to a few kilobytes.
+    const words = '<p>Is my statement uploaded anywhere? No.</p>\n';
+    const dir = site({
+      'index.html':
+        frontPage + words.repeat((FRONT_PAGE_BUDGET * 2.5) / words.length),
+      'assets/site.css': 'p { margin: 0; }\n'.repeat(5_000),
+      _headers: headersFile(FRONT_PAGE_CSP),
+    });
+    expect(checkSite(dir, true)).toEqual([]);
   });
 });
 

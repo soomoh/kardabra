@@ -30,7 +30,15 @@ export default tseslint.config(
     // The front page's one script (site/), a classic browser script.
     files: ['site/public/*.js'],
     languageOptions: {
-      globals: { document: 'readonly', matchMedia: 'readonly' },
+      globals: {
+        document: 'readonly',
+        matchMedia: 'readonly',
+        innerHeight: 'readonly',
+        scrollY: 'readonly',
+        addEventListener: 'readonly',
+        removeEventListener: 'readonly',
+        requestAnimationFrame: 'readonly',
+      },
     },
   },
   {

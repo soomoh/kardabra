@@ -49,7 +49,10 @@
     U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-:root {
+/* [data-theme='light'] also lets one part of a dark page keep the light
+ * look: the front page's drawn app screens. */
+:root,
+[data-theme='light'] {
   color-scheme: light;
 
   /* Type */

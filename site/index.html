@@ -6,7 +6,7 @@
     <title>Kardabra — your credit cards, read on your own device</title>
     <meta
       name="description"
-      content="See every credit card's bill, due date and spend. Kardabra reads your statements in your browser; nothing is uploaded."
+      content="See every credit card's bill, due date and spend. Kardabra reads your PDF statements in your browser; nothing is uploaded."
     />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -14,18 +14,466 @@
     <link rel="stylesheet" href="./site.css" />
   </head>
   <body>
-    <main class="band">
-      <h1 class="wordmark">Kardabra</h1>
-      <p class="line">
-        Every credit card's bill, due date and spend in one place. Drop in your
-        statements and Kardabra reads them in your browser.
-        <strong>Nothing is uploaded.</strong>
-      </p>
-      <nav class="links" aria-label="Kardabra">
-        <a class="primary" href="https://my.kardabra.app/">Open the app</a>
-        <a href="https://demo.kardabra.app/">Try the demo</a>
-        <a href="https://github.com/soomoh/kardabra">Source on GitHub</a>
-      </nav>
+    <header class="band">
+      <div class="wrap">
+        <nav class="sitenav" aria-label="Kardabra">
+          <a class="mark" href="/">Kardabra</a>
+          <a class="hide-phone" href="https://demo.kardabra.app/">Demo</a>
+          <a class="hide-phone" href="https://github.com/soomoh/kardabra"
+            >GitHub</a
+          >
+          <a class="btn primary small" href="https://my.kardabra.app/"
+            >Open the app</a
+          >
+        </nav>
+        <div class="hero">
+          <h1>Track your dues.<br />Keep your data.</h1>
+          <p class="lead">
+            Kardabra reads your credit card statements and shows what you owe
+            and where it went.
+          </p>
+          <div class="ctas">
+            <a class="btn primary" href="https://my.kardabra.app/"
+              >Open the app</a
+            >
+            <a class="btn" href="https://demo.kardabra.app/">Try the demo</a>
+          </div>
+          <p class="quiet">No fees. No account. Nothing leaves your browser.</p>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="wrap lift">
+        <div
+          class="appwin"
+          data-theme="light"
+          role="img"
+          aria-label="The Kardabra app: ₹19,840 to pay across three cards."
+        >
+          <div class="appwin-top" aria-hidden="true">
+            <b>Kardabra</b>
+            <span class="appwin-nav"
+              ><span class="current">Cards</span><span>Import</span
+              ><span>Insights</span><span>Your data</span></span
+            >
+          </div>
+          <div class="appwin-body" aria-hidden="true">
+            <div class="mini-band">
+              <span class="label">To pay</span>
+              <span class="amount">₹19,840<small>.00</small></span>
+              <span class="facts"
+                >Next payment before <b>18 Dec</b>. 3 of 3 December bills are
+                in.</span
+              >
+            </div>
+            <div class="tiles">
+              <div class="tile">
+                <span class="nick">Travel card</span>
+                <span class="what">To pay</span>
+                <span class="amount">₹12,610.00</span>
+                <span class="pill soon">Pay before 18 Dec</span>
+                <span class="left">5 days left</span>
+              </div>
+              <div class="tile">
+                <span class="nick">Everyday card</span>
+                <span class="what">To pay</span>
+                <span class="amount">₹6,032.50</span>
+                <span class="pill">Pay before 27 Dec</span>
+              </div>
+              <div class="tile">
+                <span class="nick">Fuel card</span>
+                <span class="what">To pay</span>
+                <span class="amount">₹1,197.50</span>
+                <span class="pill">Pay before 2 Jan</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="wrap">
+        <section class="feature">
+          <div>
+            <h2>Locked PDFs,<br />opened for you</h2>
+            <p>
+              Kardabra asks for your name and date of birth once, and remembers
+              the password for each card (if you ask).
+            </p>
+          </div>
+          <div class="art reveal" aria-hidden="true">
+            <svg viewBox="84 24 248 242">
+              <rect
+                class="line"
+                x="90"
+                y="30"
+                width="170"
+                height="230"
+                rx="16"
+              />
+              <path
+                class="line soft"
+                d="M122 82h106M122 112h80M122 142h96M122 172h60"
+              />
+              <path class="lock-arm" d="M232 168v-26a34 34 0 0 1 68 0v26" />
+              <rect
+                class="fill"
+                x="206"
+                y="164"
+                width="120"
+                height="96"
+                rx="16"
+              />
+              <circle class="hole" cx="266" cy="204" r="10" />
+              <path class="hole-stem" d="M266 210v20" />
+            </svg>
+          </div>
+        </section>
+
+        <section class="feature flip">
+          <div>
+            <h2>See what you<br />spent on</h2>
+            <p>
+              Top spends and subscriptions at a glance. Refunds and cashbacks
+              are accounted for.
+            </p>
+          </div>
+          <div class="art reveal from-left" aria-hidden="true">
+            <svg viewBox="56 56 288 193">
+              <path
+                class="track"
+                d="M70 70h260M70 125h260M70 180h260M70 235h260"
+              />
+              <path class="bar accent" pathLength="1" d="M70 70h260" />
+              <path class="bar" pathLength="1" d="M70 125h133" />
+              <path class="bar" pathLength="1" d="M70 180h91" />
+              <path class="bar" pathLength="1" d="M70 235h68" />
+            </svg>
+          </div>
+        </section>
+
+        <section class="feature">
+          <div>
+            <h2>Find the fees<br />that piled up</h2>
+            <p>
+              Annual fees, GST, interest, and forex markups, per card. If a
+              "lifetime free" card charges a fee, you'll know.
+            </p>
+          </div>
+          <div class="art reveal" aria-hidden="true">
+            <svg viewBox="34 76 332 214">
+              <!-- The app's hatch (index.css .hatch): 135°, line 3 of every 8. -->
+              <defs>
+                <pattern
+                  id="fee-hatch"
+                  width="8"
+                  height="8"
+                  patternUnits="userSpaceOnUse"
+                  patternTransform="rotate(45)"
+                >
+                  <rect class="hatch-line" width="3" height="8" />
+                </pattern>
+              </defs>
+              <rect
+                class="coin c0"
+                x="45"
+                y="250"
+                width="100"
+                height="22"
+                rx="11"
+              />
+              <rect
+                class="coin c1"
+                x="45"
+                y="222"
+                width="100"
+                height="22"
+                rx="11"
+              />
+              <rect
+                class="coin c2"
+                x="45"
+                y="194"
+                width="100"
+                height="22"
+                rx="11"
+              />
+              <rect
+                class="coin c3"
+                x="150"
+                y="250"
+                width="100"
+                height="22"
+                rx="11"
+              />
+              <rect
+                class="coin c4"
+                x="150"
+                y="222"
+                width="100"
+                height="22"
+                rx="11"
+              />
+              <rect
+                class="coin c5"
+                x="150"
+                y="194"
+                width="100"
+                height="22"
+                rx="11"
+              />
+              <rect
+                class="coin c6"
+                x="150"
+                y="166"
+                width="100"
+                height="22"
+                rx="11"
+              />
+              <rect
+                class="coin c7"
+                x="150"
+                y="138"
+                width="100"
+                height="22"
+                rx="11"
+              />
+              <rect
+                class="coin c8"
+                x="255"
+                y="250"
+                width="100"
+                height="22"
+                rx="11"
+              />
+              <rect
+                class="coin c9"
+                x="255"
+                y="222"
+                width="100"
+                height="22"
+                rx="11"
+              />
+              <rect
+                class="coin c10"
+                x="255"
+                y="194"
+                width="100"
+                height="22"
+                rx="11"
+              />
+              <rect
+                class="coin fee c11"
+                x="255"
+                y="166"
+                width="100"
+                height="22"
+                rx="11"
+              />
+              <rect
+                class="coin c12"
+                x="255"
+                y="138"
+                width="100"
+                height="22"
+                rx="11"
+              />
+              <rect
+                class="coin c13"
+                x="255"
+                y="110"
+                width="100"
+                height="22"
+                rx="11"
+              />
+              <rect
+                class="coin c14"
+                x="255"
+                y="82"
+                width="100"
+                height="22"
+                rx="11"
+              />
+              <path class="line soft" d="M40 284h320" />
+            </svg>
+          </div>
+        </section>
+
+        <section class="trust">
+          <h2>Your spends stay in your browser.</h2>
+          <div>
+            <p>
+              Kardabra is published with a browser rule that blocks every
+              network connection. All it loads are its own files.
+            </p>
+            <p>
+              Check for yourself. Open the app and try importing a statement
+              with your network panel open.
+            </p>
+            <div class="ctas">
+              <a class="btn primary" href="https://my.kardabra.app/"
+                >Open the app</a
+              >
+              <a class="btn" href="https://github.com/soomoh/kardabra"
+                >Read the source</a
+              >
+            </div>
+          </div>
+        </section>
+
+        <section class="faq" aria-labelledby="faq-title">
+          <h2 id="faq-title">Questions</h2>
+
+          <div class="faq-cols">
+            <div>
+              <h3>Your data</h3>
+              <details>
+                <summary>Is my statement uploaded anywhere?</summary>
+                <p>
+                  No. Kardabra reads it in your browser and stores it there.
+                  There's no server behind the app, and no tracking.
+                </p>
+              </details>
+              <details>
+                <summary>
+                  How can I check that nothing leaves my device?
+                </summary>
+                <p>
+                  The app is published with a browser rule that blocks every
+                  network connection, so it can't send anything, even by
+                  mistake. Open your browser's network panel and import a
+                  statement: Kardabra loads its own files, and sends nothing.
+                  The source is on GitHub for anyone to read.
+                </p>
+              </details>
+              <details>
+                <summary>Where is my data kept?</summary>
+                <p>
+                  In this browser, on this device. It isn't encrypted there, so
+                  anyone who uses your browser can see it. On a shared computer,
+                  treat it like the rest of your browsing data.
+                </p>
+              </details>
+              <details>
+                <summary>What happens if I clear my browser's data?</summary>
+                <p>
+                  Kardabra's data is cleared with it. A browser short of space
+                  can also clear it on its own, though Kardabra asks it not to.
+                  Keep a backup, and restore it if that happens.
+                </p>
+              </details>
+              <details>
+                <summary>How do I delete everything?</summary>
+                <p>
+                  Open the Your data page in the app and choose "Erase
+                  everything". It removes everything Kardabra stored.
+                </p>
+              </details>
+
+              <h3>Statements</h3>
+              <details>
+                <summary>Which statements does it read?</summary>
+                <p>
+                  PDF statements from Indian credit cards: the ones your bank
+                  emails you or lets you download. Kardabra works out each
+                  file's layout from its contents, so a bank it hasn't seen
+                  before often works too.
+                </p>
+              </details>
+              <details>
+                <summary>
+                  My statement is password-protected. Will it open?
+                </summary>
+                <p>
+                  Yes. Kardabra asks for your name and date of birth once and
+                  tries the password patterns banks use. It can remember a
+                  password for each card, encrypted, if you ask it to. Otherwise
+                  nothing you type there is kept.
+                </p>
+              </details>
+              <details>
+                <summary>What if a statement isn't read?</summary>
+                <p>
+                  The Import page tells you which file failed and can make a
+                  report of what went wrong. Kardabra's source on GitHub has an
+                  anonymizer that swaps out your personal details, so you can
+                  share the statement's layout and help get it supported.
+                </p>
+              </details>
+              <details>
+                <summary>How do I know the numbers are right?</summary>
+                <p>
+                  Kardabra checks the lines it read against the statement's own
+                  totals. If they don't match, or a line couldn't be read, the
+                  statement is marked "Check totals" so you can look at it.
+                </p>
+              </details>
+            </div>
+            <div>
+              <h3>Using it</h3>
+              <details>
+                <summary>Do I need an account?</summary>
+                <p>
+                  No. Open the app and drop in a statement. There's nothing to
+                  sign up for.
+                </p>
+              </details>
+              <details>
+                <summary>Can I try it without my own statements?</summary>
+                <p>
+                  Yes. The demo opens on a sample card with a few months of
+                  made-up statements, so you can look around first.
+                </p>
+              </details>
+              <details>
+                <summary>Does it connect to my bank or pay my bills?</summary>
+                <p>
+                  No. It only reads the statements you give it. You pay your
+                  bills as you do today, then mark them paid in Kardabra.
+                </p>
+              </details>
+              <details>
+                <summary>Can I move my data to a new phone or laptop?</summary>
+                <p>
+                  Yes. Make a backup on the Your data page: one encrypted file,
+                  under a passphrase Kardabra makes for you. Open the app on the
+                  new device and restore it.
+                </p>
+              </details>
+              <details>
+                <summary>
+                  Can I export my transactions to a spreadsheet?
+                </summary>
+                <p>
+                  Yes. Kardabra can export transactions into a CSV file with
+                  clean merchant names.
+                </p>
+              </details>
+              <details>
+                <summary>Does it work offline?</summary>
+                <p>
+                  After your first visit it opens and reads statements with no
+                  internet connection. You can also install it from your
+                  browser, to your home screen or desktop.
+                </p>
+              </details>
+              <details>
+                <summary>What does it cost?</summary>
+                <p>
+                  Nothing. Kardabra is free and open source, under the MIT
+                  licence.
+                </p>
+              </details>
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
+
+    <footer class="wrap foot">
+      <a href="https://my.kardabra.app/">Open the app</a>
+      <a href="https://demo.kardabra.app/">Demo</a>
+      <a href="https://github.com/soomoh/kardabra">Source on GitHub</a>
+    </footer>
   </body>
 </html>

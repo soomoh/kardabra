@@ -1,6 +1,8 @@
-/* The front page: the app's headline band, alone on the paper. Tokens and
- * fonts are the app's own (src/tokens.css); no value is set here that the
- * brand doesn't name. */
+/* The front page (kardabra.app): the app's headline band grown into the
+ * whole top of the page, with the app itself rising over its edge. Tokens
+ * and fonts are the app's own (src/tokens.css); no value is set here that
+ * the brand doesn't name. The CSP allows no inline style, so share-bar
+ * widths are classes. */
 @import '../src/tokens.css';
 
 *,
@@ -11,10 +13,6 @@
 
 body {
   margin: 0;
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: var(--space-md);
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-body);
@@ -22,78 +20,861 @@ body {
   line-height: 1.5;
 }
 
+/* The side reveals start off-screen; never let them widen the page. On
+   body this is handed to the viewport, which phones can still pan, so it
+   sits on main. */
+main {
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+.wrap {
+  width: min(72rem, 100% - 2 * var(--space-lg));
+  margin-inline: auto;
+}
+
+.amount,
+.amt {
+  font-variant-numeric: tabular-nums;
+}
+
+.amount {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Buttons: the app's pill buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-lg);
+  padding: 0 var(--space-lg);
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-full);
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration: none;
+  transition:
+    background-color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+.btn.small {
+  min-height: var(--control-height);
+  padding: 0 var(--space-md);
+}
+
+.ctas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.quiet {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+/* Sits under the buttons as their footnote, closer than the hero's gap. */
+.hero .quiet {
+  margin-top: calc(var(--space-md) - var(--space-lg));
+}
+
+/* On the moss band (top of the page and the privacy section). */
+.band .btn,
+.trust .btn {
+  border-color: var(--hero-ink);
+  color: var(--hero-ink);
+}
+
+.band .btn.primary,
+.trust .btn.primary {
+  border-color: var(--hero-num);
+  background: var(--hero-num);
+  color: var(--hero-bg);
+}
+
+.band .btn.primary:hover,
+.trust .btn.primary:hover {
+  border-color: var(--hero-ink);
+  background: var(--hero-ink);
+}
+
+.band :focus-visible,
+.trust :focus-visible {
+  outline-color: var(--hero-num);
+}
+
+/* ---------- The band and hero ---------- */
 .band {
-  width: 100%;
-  max-width: 36rem;
-  padding: var(--space-xl) var(--space-lg);
+  padding-bottom: 14rem;
+  background: var(--hero-bg);
+  color: var(--hero-ink);
+}
+
+.sitenav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  padding: var(--space-md) 0;
+}
+
+.sitenav a {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sitenav a:not(.btn):hover {
+  text-decoration: underline;
+}
+
+.sitenav .mark {
+  margin-right: auto;
+  color: var(--hero-num);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 750;
+}
+
+.hero {
+  display: grid;
+  gap: var(--space-lg);
+  padding: var(--space-2xl) 0 var(--space-xl);
+}
+
+.hero h1 {
+  max-width: 12ch;
+  color: var(--hero-num);
+  font-size: clamp(3rem, 8vw, 6.5rem);
+  font-weight: 750;
+}
+
+.lead {
+  max-width: 40ch;
+  font-size: var(--text-xl);
+}
+
+/* ---------- The app window (the app's own components, drawn) ---------- */
+/* The drawn app keeps the light look on a dark page, so a visitor sees
+   both (tokens.css). Text colour is inherited as a value, so reset it. */
+.appwin[data-theme='light'] {
+  color: var(--ink);
+}
+
+.lift {
+  margin-top: -13rem;
+}
+
+.appwin {
+  max-width: 60rem;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+
+.appwin-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--line);
+}
+
+.appwin-top b {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+}
+
+.appwin-nav {
+  display: flex;
+  gap: var(--space-2xs);
+  font-size: var(--text-sm);
+}
+
+.appwin-nav span {
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+}
+
+.appwin-nav .current {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+.appwin-body {
+  display: grid;
+  gap: var(--space-md);
+  padding: var(--space-md);
+}
+
+.mini-band {
+  display: grid;
+  padding: var(--space-lg);
   border-radius: var(--radius-lg);
   background: var(--hero-bg);
   color: var(--hero-ink);
 }
 
-.wordmark {
-  margin: 0 0 var(--space-md);
-  color: var(--hero-num);
-  font-family: var(--font-display);
-  font-size: var(--text-4xl);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
-}
-
-.line {
-  margin: 0 0 var(--space-lg);
+.mini-band .label {
   font-size: var(--text-lg);
 }
 
-.line strong {
+.mini-band .amount {
   color: var(--hero-num);
+  font-size: var(--text-4xl);
+  line-height: 1.1;
+}
+
+.mini-band small {
+  font-size: var(--text-2xl);
+}
+
+.mini-band .facts {
+  margin-top: var(--space-xs);
+  font-size: var(--text-sm);
+}
+
+.mini-band .facts b {
+  color: var(--hero-num);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-sm);
+}
+
+.tile {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2xs);
+  padding: var(--space-md);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.tile .nick {
   font-weight: 650;
 }
 
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm) var(--space-lg);
+.tile .what {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
 }
 
-.links a {
+.tile .amount {
+  font-size: var(--text-2xl);
+}
+
+.tile .left {
+  color: var(--attention-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* Status pill: the hatched dot means "not paid yet", as in the app. */
+.pill {
+  justify-self: start;
   display: inline-flex;
   align-items: center;
-  min-height: var(--control-height-lg);
-  color: var(--hero-ink);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: var(--hero-line);
-  text-underline-offset: 0.2em;
-  transition: color var(--dur) var(--ease);
-}
-
-.links a:hover {
-  color: var(--hero-num);
-}
-
-.links a.primary {
-  padding: 0 var(--space-lg);
+  gap: var(--space-2xs);
+  padding: 0.125rem var(--space-xs);
+  border: var(--border-badge) solid var(--line-strong);
   border-radius: var(--radius-full);
-  background: var(--hero-num);
-  color: var(--hero-bg);
-  text-decoration: none;
-  transition: background-color var(--dur) var(--ease);
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
 
-.links a.primary:hover {
-  background: var(--hero-ink);
+.pill::before {
+  content: '';
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 1px solid var(--attention);
+  border-radius: 50%;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--attention) 0 1.5px,
+    transparent 1.5px 3.5px
+  );
 }
 
-.links a:focus-visible {
-  outline: 2px solid var(--hero-num);
-  outline-offset: 3px;
+.pill.soon {
+  border-color: var(--attention);
+  background: var(--attention-bg);
+  color: var(--attention-ink);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .links a {
-    transition: none;
+/* ---------- Features ---------- */
+/* A rule above each feature keeps it apart from the app window and the
+   feature before it. */
+.feature {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: var(--space-2xl);
+  align-items: center;
+  margin-top: var(--space-xl);
+  padding: var(--space-2xl) 0;
+  border-top: 1px solid var(--line-strong);
+}
+
+.feature.flip {
+  grid-template-columns: 7fr 5fr;
+}
+
+.feature.flip > :first-child {
+  order: 2;
+}
+
+.feature h2 {
+  margin-bottom: var(--space-md);
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+
+.feature p {
+  max-width: 40ch;
+  color: var(--ink-muted);
+  font-size: var(--text-lg);
+}
+
+/* ---------- Feature drawings ----------
+ * One style for all three: rounded lines in the brand green, one amber
+ * accent each. Each viewBox is cropped to its lines and all share one
+ * height, so each drawing meets the page edge like the text and rules do.
+ * Decorative: the heading beside says it. */
+.art {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.flip .art {
+  justify-content: flex-start;
+}
+
+.art svg {
+  display: block;
+  height: clamp(10rem, 20vw, 15rem);
+  max-width: 100%;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.art .line {
+  stroke: var(--primary);
+  stroke-width: 6;
+}
+
+.art .soft,
+.art .track {
+  stroke: var(--line-strong);
+}
+
+.art .fill {
+  fill: var(--paper);
+  stroke: var(--attention);
+  stroke-width: 6;
+}
+
+.art .lock-arm {
+  stroke: var(--attention);
+  stroke-width: 10;
+  translate: 0 -1.25rem; /* open: the drawing's resting state */
+}
+
+.art .hole {
+  fill: var(--attention);
+}
+
+.art .hole-stem {
+  stroke: var(--attention);
+  stroke-width: 6;
+}
+
+.art .track {
+  stroke-width: 22;
+  opacity: 0.35;
+}
+
+.art .bar {
+  stroke: var(--primary);
+  stroke-width: 22;
+}
+
+.art .bar.accent {
+  stroke: var(--attention);
+}
+
+.art .coin {
+  fill: none;
+  stroke: var(--attention);
+  stroke-width: 5;
+}
+
+/* The annual fee that slipped in: hatched, as unpaid charges are in the app. */
+.art .coin.fee {
+  fill: url(#fee-hatch);
+}
+
+.art .hatch-line {
+  fill: var(--attention);
+}
+
+/* ---------- Privacy band ---------- */
+.trust {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-xl);
+  margin: var(--space-xl) 0;
+  padding: var(--space-2xl) var(--space-xl);
+  border-radius: var(--radius-lg);
+  background: var(--hero-bg);
+  color: var(--hero-ink);
+}
+
+.trust h2 {
+  color: var(--hero-num);
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+
+.trust p + p {
+  margin-top: var(--space-sm);
+}
+
+.trust .ctas {
+  margin-top: var(--space-lg);
+}
+
+/* ---------- Questions ---------- */
+.faq {
+  padding: var(--space-2xl) 0 var(--space-xl);
+}
+
+/* Two columns, 9 and 7 questions; opening one grows only its own column. */
+.faq-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--space-2xl);
+  align-items: start;
+}
+
+.faq-cols > div > h3:first-child {
+  margin-top: var(--space-lg);
+}
+
+.faq h2 {
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+
+.faq h3 {
+  margin: var(--space-lg) 0 var(--space-2xs);
+  color: var(--ink-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-lg);
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.faq details {
+  border-bottom: 1px solid var(--line);
+}
+
+.faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  min-height: var(--control-height);
+  padding: var(--space-xs) 0;
+  font-size: var(--text-base);
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Chevron: points down closed, up open, like the app's review list. */
+.faq summary::after {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: var(--space-2xs);
+  border-right: 2px solid var(--ink-muted);
+  border-bottom: 2px solid var(--ink-muted);
+  rotate: 45deg;
+  translate: 0 -0.125rem;
+  transition: rotate var(--dur) var(--ease);
+}
+
+.faq details[open] summary::after {
+  rotate: 225deg;
+  translate: 0 0.125rem;
+}
+
+.faq summary:hover {
+  color: var(--primary);
+}
+
+.faq details p {
+  max-width: 65ch;
+  padding-bottom: var(--space-md);
+  color: var(--ink-muted);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-lg);
+  padding: var(--space-xl) 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.foot a {
+  font-weight: 600;
+}
+
+.foot a:hover {
+  color: var(--ink);
+}
+
+/* ---------- Motion ----------
+ * Opening: the band wipes down, the headline rises, the app window lifts
+ * over the band's edge and its tiles drop in. Time-based, so it always
+ * finishes.
+ * Scroll: a `.reveal` panel plays its whole entrance once, when it is
+ * nearly all on screen or its middle reaches 60% down, where the reader
+ * is looking (theme.js adds `.in`). It never follows the scroll position,
+ * so a pause mid-scroll can't leave it half in. `html.motion` is set by
+ * theme.js only when motion is allowed; without it every panel simply
+ * shows; it is set before first paint so a panel starts hidden instead of
+ * flashing in and back out. */
+@media (prefers-reduced-motion: no-preference) {
+  .band {
+    animation: wipe 700ms var(--ease) both;
+  }
+
+  .hero h1 {
+    animation: rise 700ms 200ms var(--ease) both;
+  }
+
+  .hero .lead,
+  .hero .ctas,
+  .hero .quiet {
+    animation: rise 700ms 350ms var(--ease) both;
+  }
+
+  .appwin {
+    animation: rise-far 900ms 450ms var(--ease) both;
+  }
+
+  .tile {
+    animation: deal 500ms var(--ease) both;
+  }
+
+  .tile:nth-child(1) {
+    animation-delay: 1000ms;
+  }
+  .tile:nth-child(2) {
+    animation-delay: 1100ms;
+  }
+  .tile:nth-child(3) {
+    animation-delay: 1200ms;
+  }
+
+  html.motion .reveal {
+    opacity: 0;
+    translate: 12rem 0;
+    transition:
+      opacity 600ms var(--ease),
+      translate 900ms var(--ease);
+  }
+
+  html.motion .reveal.from-left {
+    translate: -12rem 0;
+  }
+
+  html.motion .reveal.in {
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  /* Inside a drawing, the same one-shot rule: the start state holds until
+   * `.in`, then each part runs to its end. Lock opens, bars grow, coins
+   * pile up from the left. */
+  html.motion .art .lock-arm,
+  html.motion .art .bar,
+  html.motion .art .coin {
+    transition:
+      translate 500ms var(--ease),
+      stroke-dashoffset 700ms var(--ease),
+      opacity 300ms var(--ease);
+  }
+
+  html.motion .art .bar {
+    stroke-dasharray: 1;
+  }
+
+  html.motion .reveal:not(.in) .lock-arm {
+    translate: 0 0;
+  }
+
+  html.motion .reveal.in .lock-arm {
+    transition-delay: 700ms;
+  }
+
+  html.motion .reveal:not(.in) .bar {
+    stroke-dashoffset: 1;
+  }
+
+  html.motion .reveal.in .bar:nth-of-type(2) {
+    transition-delay: 500ms;
+  }
+  html.motion .reveal.in .bar:nth-of-type(3) {
+    transition-delay: 600ms;
+  }
+  html.motion .reveal.in .bar:nth-of-type(4) {
+    transition-delay: 700ms;
+  }
+  html.motion .reveal.in .bar:nth-of-type(5) {
+    transition-delay: 800ms;
+  }
+
+  html.motion .reveal:not(.in) .coin {
+    opacity: 0;
+    translate: 0 -4rem;
+  }
+
+  html.motion .reveal.in .c0 {
+    transition-delay: 500ms;
+  }
+  html.motion .reveal.in .c1 {
+    transition-delay: 560ms;
+  }
+  html.motion .reveal.in .c2 {
+    transition-delay: 620ms;
+  }
+  html.motion .reveal.in .c3 {
+    transition-delay: 680ms;
+  }
+  html.motion .reveal.in .c4 {
+    transition-delay: 740ms;
+  }
+  html.motion .reveal.in .c5 {
+    transition-delay: 800ms;
+  }
+  html.motion .reveal.in .c6 {
+    transition-delay: 860ms;
+  }
+  html.motion .reveal.in .c7 {
+    transition-delay: 920ms;
+  }
+  html.motion .reveal.in .c8 {
+    transition-delay: 980ms;
+  }
+  html.motion .reveal.in .c9 {
+    transition-delay: 1040ms;
+  }
+  html.motion .reveal.in .c10 {
+    transition-delay: 1100ms;
+  }
+  html.motion .reveal.in .c11 {
+    transition-delay: 1160ms;
+  }
+  html.motion .reveal.in .c12 {
+    transition-delay: 1220ms;
+  }
+  html.motion .reveal.in .c13 {
+    transition-delay: 1280ms;
+  }
+  html.motion .reveal.in .c14 {
+    transition-delay: 1340ms;
+  }
+
+  @keyframes wipe {
+    from {
+      clip-path: inset(0 0 100% 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 2rem;
+    }
+  }
+
+  @keyframes rise-far {
+    from {
+      opacity: 0;
+      translate: 0 8rem;
+    }
+  }
+
+  @keyframes deal {
+    from {
+      opacity: 0;
+      translate: 0 -3rem;
+      rotate: -4deg;
+    }
+  }
+}
+
+/* ---------- Phone ---------- */
+@media (max-width: 48rem) {
+  .hide-phone,
+  .appwin-nav {
+    display: none;
+  }
+
+  .tiles,
+  .feature,
+  .feature.flip,
+  .trust {
+    grid-template-columns: 1fr;
+  }
+
+  .faq-cols {
+    grid-template-columns: 1fr;
+  }
+
+  .feature {
+    gap: var(--space-lg);
+    margin-top: var(--space-lg);
+    padding: var(--space-xl) 0;
+  }
+
+  .feature.flip > :first-child {
+    order: 0;
+  }
+
+  .trust {
+    padding: var(--space-xl) var(--space-lg);
+  }
+
+  /* The app window stays about one screen tall: each card is a row,
+     name and amount on top, due date and days left beneath. */
+  .appwin-body {
+    gap: var(--space-sm);
+    padding: var(--space-sm);
+  }
+
+  .mini-band {
+    padding: var(--space-md);
+  }
+
+  .mini-band .label {
+    font-size: var(--text-base);
+  }
+
+  .mini-band .amount {
+    font-size: var(--text-3xl);
+  }
+
+  .mini-band small {
+    font-size: var(--text-xl);
+  }
+
+  .tiles {
+    gap: var(--space-xs);
+  }
+
+  .tile {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'nick amount'
+      'pill left';
+    align-items: center;
+    gap: var(--space-xs) var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+  }
+
+  .tile .nick {
+    grid-area: nick;
+  }
+
+  .tile .what {
+    display: none;
+  }
+
+  .tile .amount {
+    grid-area: amount;
+    font-size: var(--text-lg);
+  }
+
+  .tile .pill {
+    grid-area: pill;
+    justify-self: start;
+  }
+
+  .tile .left {
+    grid-area: left;
+  }
+
+  .art {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 48rem) and (prefers-reduced-motion: no-preference) {
+  html.motion .reveal,
+  html.motion .reveal.from-left {
+    translate: 0 4rem;
+  }
+
+  html.motion .reveal.in {
+    translate: 0 0;
+  }
+}
+
+@media print {
+  html.motion .reveal {
+    opacity: 1;
+    translate: none;
+  }
+
+  html.motion .art .bar,
+  html.motion .art .coin {
+    opacity: 1;
+    translate: none;
+    stroke-dashoffset: 0;
+  }
+
+  html.motion .art .lock-arm {
+    translate: 0 -1.25rem;
   }
 }

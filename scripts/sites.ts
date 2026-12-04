@@ -21,8 +21,9 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { join, relative } from 'node:path';
+import { extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 export const OUT = 'dist-sites';
 
@@ -54,10 +55,15 @@ export const FRONT_PAGE_CSP = [
 ].join('; ');
 
 /**
- * Everything the front page downloads, in bytes (HTML, CSS, script, fonts,
- * icons). A page this small has no reason to grow past it.
+ * What a visitor downloads for the front page, in bytes: text files as
+ * they're served (compressed), fonts and icons as they are. Counted this
+ * way so words stay cheap while an image, a font or a library still trips
+ * it (user, 2026-12-04; about 98 kB then, with the FAQ).
  */
 export const FRONT_PAGE_BUDGET = 120_000;
+
+/** Served compressed by the host; everything else is already compressed. */
+const TEXT_FILES = new Set(['.html', '.css', '.js', '.svg', '.json', '.txt']);
 
 /** Headers every site must send, checked by name under the `/*` rule. */
 export const REQUIRED_HEADERS = [
@@ -203,14 +209,22 @@ export function checkSite(dir: string, frontPage = false): string[] {
 }
 
 /**
- * Bytes a visitor can download: every served file. Host control files
- * (`_headers`) aren't served. Font subsets a page never needs still count,
- * so the number errs high.
+ * Bytes a visitor can download: every served file, text gzipped at the
+ * strongest level (hosts often send brotli, which is smaller, so this errs
+ * high). Host control files (`_headers`) aren't served. Font subsets a
+ * page never needs still count, so the number errs high there too.
  */
 export function frontPageWeight(dir: string): number {
   return filesIn(dir)
     .filter((path) => !relative(dir, path).startsWith('_'))
-    .reduce((sum, path) => sum + statSync(path).size, 0);
+    .reduce(
+      (sum, path) =>
+        sum +
+        (TEXT_FILES.has(extname(path))
+          ? gzipSync(readFileSync(path), { level: 9 }).length
+          : statSync(path).size),
+      0,
+    );
 }
 
 function run(command: string, args: string[], env: NodeJS.ProcessEnv = {}) {
