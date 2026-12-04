@@ -4,17 +4,28 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  BACKUP_ITERATIONS,
+  MIN_ITERATIONS,
   openBackup,
   parseEnvelope,
   sealBackup,
 } from '../../src/backup/envelope';
 
+/** Real backups use BACKUP_ITERATIONS; the floor keeps the suite fast. */
+const FAST = MIN_ITERATIONS;
+
 const PASS = 'acid acorn acre acts afar'; // pragma: allowlist secret
 const plain = () => new TextEncoder().encode('{"hello":"world"}');
 
 describe('sealBackup / openBackup', () => {
+  it('a real backup is made with the full 600,000 rounds', async () => {
+    expect(BACKUP_ITERATIONS).toBe(600_000);
+    const env = JSON.parse(await sealBackup(plain(), PASS));
+    expect(env.kdf.iterations).toBe(600_000);
+  }, 30_000);
+
   it('opens with its passphrase, however it is typed', async () => {
-    const text = await sealBackup(plain(), PASS);
+    const text = await sealBackup(plain(), PASS, FAST);
     const opened = await openBackup(text, '  Acid Acorn  acre acts AFAR ');
     expect(opened.ok).toBe(true);
     if (opened.ok) {
@@ -25,7 +36,7 @@ describe('sealBackup / openBackup', () => {
   });
 
   it('carries no readable data: only the envelope fields', async () => {
-    const text = await sealBackup(plain(), PASS);
+    const text = await sealBackup(plain(), PASS, FAST);
     expect(text).not.toContain('hello');
     expect(Object.keys(JSON.parse(text)).sort()).toEqual(
       ['data', 'iv', 'kardabra', 'kdf', 'version'].sort(),
@@ -33,15 +44,15 @@ describe('sealBackup / openBackup', () => {
   });
 
   it('two backups of the same data differ byte-wise (fresh salt and IV)', async () => {
-    const a = JSON.parse(await sealBackup(plain(), PASS));
-    const b = JSON.parse(await sealBackup(plain(), PASS));
+    const a = JSON.parse(await sealBackup(plain(), PASS, FAST));
+    const b = JSON.parse(await sealBackup(plain(), PASS, FAST));
     expect(a.kdf.salt).not.toBe(b.kdf.salt);
     expect(a.iv).not.toBe(b.iv);
     expect(a.data).not.toBe(b.data);
   });
 
   it('refuses a wrong passphrase', async () => {
-    const text = await sealBackup(plain(), PASS);
+    const text = await sealBackup(plain(), PASS, FAST);
     expect(await openBackup(text, 'acid acorn acre acts afro')).toEqual({
       ok: false,
       problem: 'wrong-passphrase',
@@ -49,7 +60,7 @@ describe('sealBackup / openBackup', () => {
   });
 
   it('refuses a file altered after it was made', async () => {
-    const env = JSON.parse(await sealBackup(plain(), PASS));
+    const env = JSON.parse(await sealBackup(plain(), PASS, FAST));
     const bytes = Uint8Array.from(atob(env.data), (c) => c.charCodeAt(0));
     bytes[0] ^= 1;
     env.data = btoa(String.fromCharCode(...bytes));
@@ -60,7 +71,7 @@ describe('sealBackup / openBackup', () => {
   });
 
   it('refuses a newer format version without trying to open it', async () => {
-    const env = JSON.parse(await sealBackup(plain(), PASS));
+    const env = JSON.parse(await sealBackup(plain(), PASS, FAST));
     env.version = 2;
     expect(await openBackup(JSON.stringify(env), PASS)).toEqual({
       ok: false,

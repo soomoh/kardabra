@@ -16,10 +16,10 @@ import { normalizePassphrase } from './passphrase';
 
 export const BACKUP_FORMAT_VERSION = 1;
 /** OWASP's 2023 figure for PBKDF2-HMAC-SHA256. */
-const ITERATIONS = 600_000;
+export const BACKUP_ITERATIONS = 600_000;
 /** A hostile file could ask for billions of rounds and hang the tab; a
  * Kardabra-made file is always within these. */
-const MIN_ITERATIONS = 100_000;
+export const MIN_ITERATIONS = 100_000;
 const MAX_ITERATIONS = 5_000_000;
 
 export type OpenResult =
@@ -51,10 +51,12 @@ async function deriveKey(
 export async function sealBackup(
   plaintext: Uint8Array<ArrayBuffer>,
   passphrase: string,
+  // Only tests pass fewer: 600k rounds take seconds on a busy machine.
+  iterations = BACKUP_ITERATIONS,
 ): Promise<string> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const key = await deriveKey(passphrase, salt, ITERATIONS, 'encrypt');
+  const key = await deriveKey(passphrase, salt, iterations, 'encrypt');
   const data = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv },
     key,
@@ -66,7 +68,7 @@ export async function sealBackup(
     kdf: {
       name: 'PBKDF2',
       hash: 'SHA-256',
-      iterations: ITERATIONS,
+      iterations,
       salt: toBase64(salt),
     },
     iv: toBase64(iv),

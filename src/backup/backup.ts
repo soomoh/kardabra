@@ -112,6 +112,9 @@ export async function makeBackup(
   db: IDBPDatabase<KardabraSchema>,
   passphrase: string,
   now = new Date(),
+  /** Tests only, and never below envelope.ts MIN_ITERATIONS: a lower
+   * count writes a file openBackup refuses. */
+  iterations?: number,
 ): Promise<string> {
   const payload: BackupData = {
     createdAt: now.toISOString(),
@@ -122,7 +125,7 @@ export async function makeBackup(
   // parser on it now, not on the day the original device is gone.
   const check = parseBackupPayload(JSON.parse(json));
   if (!check.ok) throw new UnrestorableBackup(check.problem);
-  return sealBackup(new TextEncoder().encode(json), passphrase);
+  return sealBackup(new TextEncoder().encode(json), passphrase, iterations);
 }
 
 export type OpenedBackup =

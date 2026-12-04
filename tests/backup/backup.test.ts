@@ -26,12 +26,14 @@ import {
   restoreBackup,
   UnrestorableBackup,
 } from '../../src/backup/backup';
-import { openBackup } from '../../src/backup/envelope';
+import { MIN_ITERATIONS, openBackup } from '../../src/backup/envelope';
 import { forgetSavedPasswords } from '../../src/import/savedPasswords';
 import { sampleData } from './sample';
 
 const PASS = 'acid acorn acre acts afar'; // pragma: allowlist secret
 const NOW = new Date('2026-10-30T08:00:00.000Z');
+/** Real backups use 600k rounds; the floor keeps the suite fast. */
+const FAST = MIN_ITERATIONS;
 
 let db: IDBPDatabase<KardabraSchema>;
 beforeEach(async () => {
@@ -61,7 +63,7 @@ const sorted = (data: Awaited<ReturnType<typeof getStoredData>>) => ({
 describe('backup → restore', () => {
   it('brings back exactly what was stored, on a fresh device', async () => {
     await replaceStoredData(db, sampleData());
-    const text = await makeBackup(db, PASS, NOW);
+    const text = await makeBackup(db, PASS, NOW, FAST);
 
     // "Another device": an empty database.
     await replaceStoredData(db, {
@@ -83,7 +85,10 @@ describe('backup → restore', () => {
     await replaceStoredData(db, sampleData());
     await putPdfPassword(db, password('card-a'));
     await rememberPassphrase(db, PASS);
-    const opened = await openBackup(await makeBackup(db, PASS, NOW), PASS);
+    const opened = await openBackup(
+      await makeBackup(db, PASS, NOW, FAST),
+      PASS,
+    );
     expect(opened.ok).toBe(true);
     if (!opened.ok) return;
     const inside = JSON.parse(new TextDecoder().decode(opened.plaintext));
@@ -105,7 +110,7 @@ describe('backup → restore', () => {
   it('replaces what was there, and clears saved passwords of cards that are gone', async () => {
     const backup = await (async () => {
       await replaceStoredData(db, sampleData());
-      return makeBackup(db, PASS, NOW);
+      return makeBackup(db, PASS, NOW, FAST);
     })();
     // The device now has a different card, with a saved password, and
     // card-a's saved password.
@@ -139,7 +144,7 @@ describe('backup → restore', () => {
   it('a refused file changes nothing', async () => {
     await replaceStoredData(db, sampleData());
     const before = sorted(await getStoredData(db));
-    const backup = await makeBackup(db, PASS, NOW);
+    const backup = await makeBackup(db, PASS, NOW, FAST);
     expect(
       await readBackupFile(fileOf(backup), 'acid acorn acre acts afro'),
     ).toEqual({ ok: false, problem: 'wrong-passphrase' });
@@ -166,7 +171,7 @@ describe('backup → restore', () => {
     data.cycles[1].spend = -250; // netSpend: a refund-only month
     await replaceStoredData(db, data);
     const opened = await readBackupFile(
-      fileOf(await makeBackup(db, PASS, NOW)),
+      fileOf(await makeBackup(db, PASS, NOW, FAST)),
       PASS,
     );
     expect(opened.ok).toBe(true);
@@ -176,7 +181,7 @@ describe('backup → restore', () => {
     const data = sampleData();
     data.transactions[0].amount = Infinity;
     await replaceStoredData(db, data);
-    await expect(makeBackup(db, PASS, NOW)).rejects.toThrow(
+    await expect(makeBackup(db, PASS, NOW, FAST)).rejects.toThrow(
       new UnrestorableBackup('Transaction 1 has an amount that isn’t a number'),
     );
   });
@@ -201,6 +206,7 @@ describe('backup → restore', () => {
     const text = await sealBackup(
       new TextEncoder().encode(JSON.stringify(payload)),
       PASS,
+      FAST,
     );
     expect(await readBackupFile(fileOf(text), PASS)).toEqual({
       ok: false,
@@ -238,7 +244,7 @@ describe('the device passphrase', () => {
   it('after a change, old files open only with the old one', async () => {
     await replaceStoredData(db, sampleData());
     const old = await rememberFirstPassphrase(db, PASS);
-    const oldFile = await makeBackup(db, old, NOW);
+    const oldFile = await makeBackup(db, old, NOW, FAST);
     await rememberPassphrase(db, 'brisk camel dense eagle fable');
     const next = await loadPassphrase(db);
     expect(next).toBe('brisk camel dense eagle fable');
@@ -248,7 +254,7 @@ describe('the device passphrase', () => {
 
   it('a device with no passphrase keeps the one that opened the file', async () => {
     await replaceStoredData(db, sampleData());
-    const text = await makeBackup(db, PASS, NOW);
+    const text = await makeBackup(db, PASS, NOW, FAST);
     const opened = await readBackupFile(fileOf(text), PASS);
     if (!opened.ok) throw new Error('backup did not open');
     await restoreBackup(db, opened.data, '  Acid acorn acre acts afar');
@@ -257,7 +263,7 @@ describe('the device passphrase', () => {
 
   it('a device with its own passphrase keeps it (an old or someone else’s file can’t replace it)', async () => {
     await replaceStoredData(db, sampleData());
-    const text = await makeBackup(db, PASS, NOW);
+    const text = await makeBackup(db, PASS, NOW, FAST);
     await rememberPassphrase(db, 'brisk camel dense eagle fable');
     const opened = await readBackupFile(fileOf(text), PASS);
     if (!opened.ok) throw new Error('backup did not open');

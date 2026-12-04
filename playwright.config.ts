@@ -5,6 +5,9 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: 'tests/e2e',
   testMatch: '**/*.spec.ts', // unit tests are *.test.ts and run under Vitest
+  // A browser's first PDF compiles pdf.js from cold: measured 5.5 s with two
+  // workers (3 s warm), past the 5 s default, so early import tests failed.
+  expect: { timeout: 10_000 },
   use: { baseURL: 'http://localhost:4173' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [

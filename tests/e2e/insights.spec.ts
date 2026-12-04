@@ -16,6 +16,9 @@ async function importFourMonths(page: Page) {
 test('insights answer from the statements, over the chosen months', async ({
   page,
 }) => {
+  // Four PDFs plus every section: 27 s on a cold browser (11 s warm),
+  // too close to the 30 s default.
+  test.slow();
   await page.goto('/#/insights');
   await expect(page.getByText('Import your statements to see')).toBeVisible();
 
