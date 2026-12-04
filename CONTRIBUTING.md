@@ -85,3 +85,30 @@ positive.
 
 Keep each one to a single change, with tests. A bug fix includes a test
 that fails without it.
+
+## Deploy
+
+For maintainers. Three sites go to Cloudflare Pages, one project each:
+
+| Site                | Pages project   | Built into         |
+| ------------------- | --------------- | ------------------ |
+| `my.kardabra.app`   | `kardabra-app`  | `dist-sites/app/`  |
+| `demo.kardabra.app` | `kardabra-demo` | `dist-sites/demo/` |
+| `kardabra.app`      | `kardabra-www`  | `dist-sites/www/`  |
+
+`npm run build:sites` builds all three (the front page comes from
+`site/`), writes each site's `_headers` (CSP, HSTS, frame protection) and
+checks them; it fails if a header is missing or the front page or the
+app's startup code grows past its weight budget.
+
+To deploy, with a Cloudflare API token that can edit Pages:
+
+```bash
+export CLOUDFLARE_API_TOKEN=...   # never written to a file in the repo
+export CLOUDFLARE_ACCOUNT_ID=...
+npm run deploy
+```
+
+It refuses to start when the working tree has changes, then runs format,
+lint, unit and browser tests and the sites build, and uploads only if all
+pass. Each site's production branch is `main`.

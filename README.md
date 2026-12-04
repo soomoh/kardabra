@@ -1,48 +1,80 @@
-# Kardabra
+<p align="center">
+  <img src="public/icons/icon-192.png" alt="" width="96" height="96">
+</p>
 
-See all your credit cards in one place: what you spent, what you owe, and
-when it's due. Drop in the statements your bank sends you and Kardabra
-reads them right in your browser. Nothing is uploaded, and there's no
-account to create.
+<h1 align="center">Kardabra</h1>
 
-## What it does
+<p align="center">
+  <strong>Track your credit card dues. Keep your data.</strong><br>
+  Drop in your statement PDFs and see what you owe, when it's due, and where
+  the money went. Read in your browser, never uploaded.
+</p>
+
+<p align="center">
+  <a href="https://my.kardabra.app"><strong>Open Kardabra</strong></a> ·
+  <a href="https://demo.kardabra.app">Try the demo</a> ·
+  <a href="https://kardabra.app">Website</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/dashboard.png" alt="The Kardabra dashboard: the total to pay, the next due date, a card with its bill and a Mark paid button, and a spend chart.">
+</p>
+
+No account, no app store, no bank login. Kardabra works in any modern
+browser on your computer or phone, and after your first visit it works
+offline too.
+
+## Features
 
 - **Every card at a glance.** Each card shows its bill, its due date, and
   whether you've paid it. Cards due soon come first.
 - **Spending that adds up.** Bill payments, refunds and cashback are told
   apart from what you actually spent, so the totals match your statements.
-- **Insights.** Where your money went (top merchants, largest purchases),
-  your subscriptions, what each card costs you in fees, GST and interest,
-  how much of your credit limit you use, and charges that look like
-  duplicates. Open any merchant to see the purchases behind its total, and
-  give it a better name once if the bank spells it oddly.
+- **Insights.** Where your money went, your subscriptions, what each card
+  costs you in fees, GST and interest, how much of your credit limit you
+  use, and charges that look like duplicates. Rename a merchant once if the
+  bank spells it oddly.
 - **Annual fee checks.** Mark a card as lifetime free or first year free,
-  and Kardabra tells you if the bank charges a fee anyway. On a card you
-  haven't marked, a fee it finds fills in the card's fee for you.
+  and Kardabra tells you if the bank charges a fee anyway.
+- **Locked PDFs are fine.** Kardabra asks for your name and date of birth
+  once, tries the password patterns banks use, and can remember a password
+  for each card.
 - **Backups you control.** Save everything to one encrypted file, protected
   by a passphrase Kardabra makes for you. Restore it on this device or a new
   one.
 - **Export.** Take every transaction out as one CSV file, with clean
-  merchant names, for a spreadsheet or your budgeting app. See
-  [the export format](docs/export.md).
+  merchant names, for a spreadsheet or your budgeting app
+  ([format](docs/export.md)).
 - **Install it, use it offline.** Add Kardabra to your home screen or
-  desktop from the browser. After your first visit it opens and reads
-  statements with no internet connection.
+  desktop from the browser.
+
+<p align="center">
+  <img src="docs/images/insights.png" alt="The Insights page: total spent after refunds, and top merchants with their purchase counts and amounts." width="66%">
+  &nbsp;
+  <img src="docs/images/phone-dark.png" alt="The dashboard on a phone, in the dark theme." width="26%">
+</p>
+
+## How to use it
+
+1. Open [my.kardabra.app](https://my.kardabra.app), or
+   [try the demo](https://demo.kardabra.app) first with made-up data.
+2. Go to **Import** and drop in the PDF statements your bank emails you.
+   Several months and several cards at once is fine.
+3. Check the review and press **Import**. Your cards appear on the
+   dashboard.
+
+Each month, drop in the new statements. Make a backup now and then from
+**Your data**.
 
 ## Statements it reads
 
-PDF statements from Indian credit cards: the ones your bank emails you or
-lets you download. It works out each file's layout from its contents, so a
-bank it hasn't seen before often works too.
+PDF statements from Indian credit cards, as your bank emails them or lets
+you download them. Kardabra works out each file's layout from its contents,
+so a bank it hasn't seen before often works too.
 
-Locked PDFs are fine. Kardabra asks for your name and date of birth once,
-tries the password patterns banks use, and can remember a password for
-each card. Nothing you type there is kept unless you ask it to remember.
-
-If a statement isn't read, the Import page can make a report naming the file
-and what went wrong. The report holds no preview of the file. To share the
-statement's layout so it can be supported, use the anonymizer described in
-[CONTRIBUTING.md](CONTRIBUTING.md#never-commit-a-real-statement).
+If a statement isn't read, the Import page explains why. You can help get
+it supported without sharing anything private: see
+[Contributing](#contributing).
 
 ## Your privacy
 
@@ -54,12 +86,15 @@ statement's layout so it can be supported, use the anonymizer described in
   anyone using your browser can see it. Treat it like the rest of your
   browser's data on a shared computer. Remembered PDF passwords are
   encrypted, and they are never included in a backup or export.
-- **Erase anytime.** The Your data page removes everything Kardabra stored.
+- **Erase anytime.** The **Your data** page removes everything Kardabra
+  stored.
 
-## Run it
+Your data lives in the browser at the address you use. Use the same browser
+and address each time, and make a backup before you switch.
 
-Kardabra runs on your own computer. You need [Node.js](https://nodejs.org)
-22.18+ or 24+.
+## Run it yourself
+
+You need [Node.js](https://nodejs.org) 22.18+ or 24+.
 
 ```bash
 git clone https://github.com/soomoh/kardabra.git
@@ -69,43 +104,15 @@ npm run build
 npm run preview
 ```
 
-Open the address it prints, go to **Import**, and drop in a statement.
-Your data stays in the browser you use, at that address: use the same one
-each time.
+Open the address it prints and go to **Import**.
 
 ## Contributing
 
 Bug reports, statement formats and code are all welcome. Please never post
 a real statement: to share a layout, use the anonymizer described in
-[CONTRIBUTING.md](CONTRIBUTING.md), which also has the setup, tests and how
-the code is laid out.
-
-## Deploy
-
-For maintainers. Three sites go to Cloudflare Pages, one project each:
-
-| Site                | Pages project   | Built into         |
-| ------------------- | --------------- | ------------------ |
-| `my.kardabra.app`   | `kardabra-app`  | `dist-sites/app/`  |
-| `demo.kardabra.app` | `kardabra-demo` | `dist-sites/demo/` |
-| `kardabra.app`      | `kardabra-www`  | `dist-sites/www/`  |
-
-`npm run build:sites` builds all three (the front page comes from
-`site/`), writes each site's `_headers` (CSP, HSTS, frame protection) and
-checks them; it fails if a header is missing or the front page or the
-app's startup code grows past its weight budget. Node 22.18+ or 24+.
-
-To deploy, with a Cloudflare API token that can edit Pages:
-
-```bash
-export CLOUDFLARE_API_TOKEN=...   # never written to a file in the repo
-export CLOUDFLARE_ACCOUNT_ID=...
-npm run deploy
-```
-
-It refuses to start when the working tree has changes, then runs format,
-lint, unit and browser tests and the sites build, and uploads only if all
-pass. Each site's production branch is `main`.
+[CONTRIBUTING.md](CONTRIBUTING.md#never-commit-a-real-statement), which
+also covers setup, tests and how the code is laid out. To report a security
+problem, see [SECURITY.md](SECURITY.md).
 
 ## License
 
