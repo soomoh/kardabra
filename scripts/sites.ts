@@ -227,6 +227,17 @@ export function frontPageWeight(dir: string): number {
     );
 }
 
+/**
+ * The built font files the front page preloads: the Latin subsets of the
+ * body and display faces, which every visitor needs for the first screen.
+ * Fetched with the CSS instead of after it, they arrive before first paint
+ * on most connections, so the text doesn't shift when they swap in. The
+ * Latin Extended subsets only cover ₹ and accents; they load on demand.
+ */
+export function fontPreloads(files: readonly string[]): string[] {
+  return files.filter((name) => /-latin-wght-normal-[^/]+\.woff2$/.test(name));
+}
+
 function run(command: string, args: string[], env: NodeJS.ProcessEnv = {}) {
   execFileSync(command, args, {
     stdio: 'inherit',
@@ -250,6 +261,37 @@ async function buildAll(): Promise<void> {
     publicDir: 'public',
     logLevel: 'warn',
     build: { outDir: `../${OUT}/www`, emptyOutDir: true },
+    plugins: [
+      {
+        name: 'kardabra-font-preload',
+        transformIndexHtml: {
+          order: 'post',
+          handler: (_html, ctx) => {
+            const fonts = fontPreloads(Object.keys(ctx.bundle ?? {}));
+            // Body and display face; fewer means the font files were
+            // renamed, and the layout shift would come back unnoticed.
+            if (fonts.length !== 2) {
+              throw new Error(
+                `Expected 2 Latin font files to preload, found ${fonts.length}: check fontPreloads`,
+              );
+            }
+            return fonts.map((name) => ({
+              tag: 'link',
+              // crossorigin: fonts are fetched in CORS mode, even from the
+              // page's own origin; without it the preload goes unused.
+              attrs: {
+                rel: 'preload',
+                href: `/${name}`,
+                as: 'font',
+                type: 'font/woff2',
+                crossorigin: '',
+              },
+              injectTo: 'head' as const,
+            }));
+          },
+        },
+      },
+    ],
   });
   for (const icon of ['favicon-32.png', 'apple-touch-icon.png']) {
     copyFileSync(`public/icons/${icon}`, `${OUT}/www/${icon}`);

@@ -48,6 +48,8 @@
     waiting = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
     addEventListener('scroll', soon, { passive: true });
     addEventListener('resize', soon);
+    // Fonts arriving can move a panel into view with no scroll at all.
+    addEventListener('load', soon, { once: true });
     check();
   });
 })();

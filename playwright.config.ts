@@ -21,6 +21,13 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
+      // The front page (site/), served as source: no config file there, so
+      // none of the app's plugins apply (scripts/sites.ts builds it the same).
+      command: 'npx vite site --port 4176 --strictPort',
+      url: 'http://localhost:4176',
+      reuseExistingServer: !process.env.CI,
+    },
+    {
       // The production build, for what only exists there (the CSP). Never
       // reused: a stale build would test old code.
       command: 'npm run build && npx vite preview --port 4174 --strictPort',

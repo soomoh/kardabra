@@ -81,6 +81,10 @@ a {
     color var(--dur) var(--ease);
 }
 
+.btn:active {
+  translate: 0 1px;
+}
+
 .btn.small {
   min-height: var(--control-height);
   padding: 0 var(--space-md);
@@ -100,7 +104,7 @@ a {
 
 /* Sits under the buttons as their footnote, closer than the hero's gap. */
 .hero .quiet {
-  margin-top: calc(var(--space-md) - var(--space-lg));
+  margin-top: calc(-1 * var(--space-xs));
 }
 
 /* On the moss band (top of the page and the privacy section). */
@@ -117,6 +121,11 @@ a {
   color: var(--hero-bg);
 }
 
+.band .btn:hover,
+.trust .btn:hover {
+  background: color-mix(in srgb, var(--hero-ink) 15%, transparent);
+}
+
 .band .btn.primary:hover,
 .trust .btn.primary:hover {
   border-color: var(--hero-ink);
@@ -129,8 +138,14 @@ a {
 }
 
 /* ---------- The band and hero ---------- */
+/* The app window rises this far over the band's edge; the band ends a
+   little below the window's top. */
+:root {
+  --lift: 13rem;
+}
+
 .band {
-  padding-bottom: 14rem;
+  padding-bottom: calc(var(--lift) + var(--space-md));
   background: var(--hero-bg);
   color: var(--hero-ink);
 }
@@ -143,6 +158,9 @@ a {
 }
 
 .sitenav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-sm);
   font-weight: 600;
   text-decoration: none;
 }
@@ -185,7 +203,7 @@ a {
 }
 
 .lift {
-  margin-top: -13rem;
+  margin-top: calc(-1 * var(--lift));
 }
 
 .appwin {
@@ -352,9 +370,13 @@ a {
   order: 2;
 }
 
+/* Every section heading below the hero shares one size. */
+main h2 {
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+
 .feature h2 {
   margin-bottom: var(--space-md);
-  font-size: clamp(2rem, 4vw, 3rem);
 }
 
 .feature p {
@@ -460,7 +482,10 @@ a {
 
 .trust h2 {
   color: var(--hero-num);
-  font-size: clamp(2rem, 4vw, 3rem);
+}
+
+.trust p {
+  font-size: var(--text-lg);
 }
 
 .trust p + p {
@@ -482,14 +507,6 @@ a {
   grid-template-columns: 1fr 1fr;
   gap: 0 var(--space-2xl);
   align-items: start;
-}
-
-.faq-cols > div > h3:first-child {
-  margin-top: var(--space-lg);
-}
-
-.faq h2 {
-  font-size: clamp(2rem, 4vw, 3rem);
 }
 
 .faq h3 {
@@ -516,6 +533,7 @@ a {
   font-weight: 650;
   cursor: pointer;
   list-style: none;
+  transition: color var(--dur) var(--ease);
 }
 
 .faq summary::-webkit-details-marker {
@@ -533,7 +551,9 @@ a {
   border-bottom: 2px solid var(--ink-muted);
   rotate: 45deg;
   translate: 0 -0.125rem;
-  transition: rotate var(--dur) var(--ease);
+  transition:
+    rotate var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
 }
 
 .faq details[open] summary::after {
@@ -543,6 +563,10 @@ a {
 
 .faq summary:hover {
   color: var(--primary);
+}
+
+.faq summary:hover::after {
+  border-color: var(--primary);
 }
 
 .faq details p {
@@ -562,11 +586,17 @@ a {
 }
 
 .foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-sm);
   font-weight: 600;
+  text-underline-offset: 0.2em;
+  transition: color var(--dur) var(--ease);
 }
 
 .foot a:hover {
   color: var(--ink);
+  text-decoration-thickness: 2px;
 }
 
 /* ---------- Motion ----------
@@ -756,7 +786,7 @@ a {
 
 /* ---------- Phone ---------- */
 @media (max-width: 48rem) {
-  .hide-phone,
+  .sitenav .hide-phone,
   .appwin-nav {
     display: none;
   }
@@ -783,7 +813,13 @@ a {
   }
 
   .trust {
+    gap: var(--space-lg);
+    margin: var(--space-lg) 0;
     padding: var(--space-xl) var(--space-lg);
+  }
+
+  .faq {
+    padding-top: var(--space-xl);
   }
 
   /* The app window stays about one screen tall: each card is a row,
@@ -861,20 +897,18 @@ a {
   }
 }
 
+/* Print shows every drawing finished, whether or not it was scrolled to.
+   !important because the hidden states above are more specific. */
 @media print {
-  html.motion .reveal {
-    opacity: 1;
-    translate: none;
-  }
-
+  html.motion .reveal,
   html.motion .art .bar,
   html.motion .art .coin {
-    opacity: 1;
-    translate: none;
-    stroke-dashoffset: 0;
+    opacity: 1 !important;
+    translate: none !important;
+    stroke-dashoffset: 0 !important;
   }
 
   html.motion .art .lock-arm {
-    translate: 0 -1.25rem;
+    translate: 0 -1.25rem !important;
   }
 }
