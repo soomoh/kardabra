@@ -7,6 +7,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { insightsStatements } from '../e2e/insightsData';
+import {
+  axisRows,
+  hdfcRows,
+  noCardNumberRows,
+  savingsRows,
+} from '../fixtures/statements';
+import { pdfUpload } from '../fixtures/textPdf';
 
 const fixture = (name: string) =>
   fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
@@ -96,14 +103,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
         await page
           .locator('#statement-file-input')
-          .setInputFiles(
-            [
-              'hdfc_style.csv',
-              'axis_style.xlsx',
-              'legacy.xls',
-              'savings_reject.csv',
-            ].map(fixture),
-          );
+          .setInputFiles([
+            pdfUpload('hdfc_style.pdf', hdfcRows),
+            pdfUpload('axis_style.pdf', axisRows),
+            pdfUpload('no_card_number.pdf', noCardNumberRows),
+            pdfUpload('savings.pdf', savingsRows),
+          ]);
         await expect(
           page.getByRole('heading', { name: 'Review and import' }),
         ).toBeVisible();

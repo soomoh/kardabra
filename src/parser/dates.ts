@@ -85,18 +85,6 @@ function isoDateOrNull(
   return `${yyyy}-${mm}-${dd}`;
 }
 
-/** Excel stores a date as a serial number — whole days since 1899-12-30, the
- * base that bakes in Excel's 1900 leap-year bug. With raw cell values, a
- * date-typed spreadsheet cell arrives here as that number rather than a string.
- * Convert it with UTC arithmetic so the calendar date never shifts with the
- * machine's timezone. Returns null for anything that isn't a plausible serial. */
-function isoFromExcelSerial(serial: number): string | null {
-  if (!Number.isFinite(serial) || serial < 1) return null;
-  const epochMs = Date.UTC(1899, 11, 30) + Math.floor(serial) * 86_400_000;
-  const d = new Date(epochMs);
-  return isoDateOrNull(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
-}
-
 // Formats as data, walked by one unchanging loop — adding a bank's date
 // format means adding an entry here, not a new branch. Order doesn't
 // currently disambiguate anything (numeric vs. named-month, and 2- vs
@@ -238,12 +226,6 @@ export function inferDateOrder(values: unknown[]): DateOrder {
  * if nothing in DATE_FORMATS matches either candidate.
  */
 export function parseDate(value: unknown, order: DateOrder = 'dmy'): string {
-  // A spreadsheet date cell read raw is a number, not a string — handle it
-  // before the text formats below.
-  if (typeof value === 'number') {
-    const iso = isoFromExcelSerial(value);
-    if (iso !== null) return iso;
-  }
   // HDFC's PDFs glue a bar onto the date: "14/01/2026| 17:06".
   const s = cleanText(value).replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
   if (!s) {

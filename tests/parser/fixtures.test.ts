@@ -1,34 +1,27 @@
 /**
- * End-to-end parse of every synthetic fixture. Each fixture reproduces a real
- * statement shape (see tests/fixtures/README.md); the assertions below are the
- * full expected output, so this doubles as the parser's behavioral contract and
- * as documentation of what each layout yields.
+ * End-to-end parse of every synthetic statement layout (fixtures/statements.ts):
+ * the assertions below are the full expected output, so this doubles as the
+ * parser's behavioral contract and as documentation of what each layout yields.
  *
  * The catastrophic failure mode for this domain is a sign error — a payment or
  * refund (money in) counted as spend, or a purchase counted as a credit — so
  * the sign of every amount is asserted explicitly, not just its magnitude.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
-import { parseStatementBytes, StatementError } from '../../src/parser';
+import { parseRows, StatementError } from '../../src/parser';
+import {
+  axisRows,
+  hdfcRows,
+  incellRows,
+  noCardNumberRows,
+  savingsDebitCreditRows,
+  savingsRows,
+} from '../fixtures/statements';
 
-const FIXTURES = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '..',
-  'fixtures',
-);
-
-function parse(name: string) {
-  const bytes = new Uint8Array(readFileSync(join(FIXTURES, name)));
-  return parseStatementBytes(name, bytes);
-}
-
-describe('hdfc_style.csv — ~-delimited, Debit/Credit marker, full summary', () => {
+describe('HDFC style — Debit/Credit marker, full summary', () => {
   it('parses summary, last-4, and correctly signed transactions', () => {
-    expect(parse('hdfc_style.csv')).toEqual({
-      fileName: 'hdfc_style.csv',
+    expect(parseRows('hdfc.pdf', hdfcRows)).toEqual({
+      fileName: 'hdfc.pdf',
       last4: '4321',
       currency: 'INR',
       warnings: [],
@@ -48,10 +41,10 @@ describe('hdfc_style.csv — ~-delimited, Debit/Credit marker, full summary', ()
   });
 });
 
-describe('layout3_incell.csv — comma-delimited, in-cell Cr, quoted fields', () => {
-  it('reads the credit flag from the amount cell and preserves quoted commas', () => {
-    expect(parse('layout3_incell.csv')).toEqual({
-      fileName: 'layout3_incell.csv',
+describe('in-cell Cr, mixed date formats', () => {
+  it('reads the credit flag from the amount cell and keeps commas', () => {
+    expect(parseRows('incell.pdf', incellRows)).toEqual({
+      fileName: 'incell.pdf',
       last4: null, // no card number anywhere in this statement
       currency: 'INR',
       warnings: [],
@@ -69,10 +62,11 @@ describe('layout3_incell.csv — comma-delimited, in-cell Cr, quoted fields', ()
   });
 });
 
-describe('axis_style.xlsx — .xlsx, newline summary block, wrapped narration', () => {
-  it('reads newline-packed summary cells and glues the continuation row', () => {
-    expect(parse('axis_style.xlsx')).toEqual({
-      fileName: 'axis_style.xlsx',
+describe('Axis style — two-digit years, wrapped narration', () => {
+  it('reads the summary and glues the continuation row', () => {
+    const rows = [...axisRows, ['', 'TABLE BOOKING CONTINUED', '', '']];
+    expect(parseRows('axis.pdf', rows)).toEqual({
+      fileName: 'axis.pdf',
       last4: '7788',
       currency: 'INR',
       warnings: [],
@@ -94,10 +88,10 @@ describe('axis_style.xlsx — .xlsx, newline summary block, wrapped narration', 
   });
 });
 
-describe('legacy.xls — legacy OLE2 container', () => {
-  it('reads a legacy .xls workbook the same as any other statement', () => {
-    expect(parse('legacy.xls')).toEqual({
-      fileName: 'legacy.xls',
+describe('a statement date and nothing else in the summary', () => {
+  it('parses with no card number, due date or total', () => {
+    expect(parseRows('no-card.pdf', noCardNumberRows)).toEqual({
+      fileName: 'no-card.pdf',
       last4: null,
       currency: 'INR',
       warnings: [],
@@ -111,16 +105,16 @@ describe('legacy.xls — legacy OLE2 container', () => {
 });
 
 describe('bank-account layouts are rejected, not parsed as a card', () => {
-  it.each(['savings_reject.csv', 'savings_debit_credit.csv'])(
-    'rejects %s (separate money-out / money-in columns)',
-    (name) => {
-      try {
-        parse(name);
-        expect.unreachable('a bank-account statement must be rejected');
-      } catch (error) {
-        expect(error).toBeInstanceOf(StatementError);
-        expect((error as StatementError).kind).toBe('savings-statement');
-      }
-    },
-  );
+  it.each([
+    ['withdrawal / deposit', savingsRows],
+    ['debit amount / credit amount', savingsDebitCreditRows],
+  ])('rejects %s (separate money-out / money-in columns)', (_name, rows) => {
+    try {
+      parseRows('savings.pdf', rows);
+      expect.unreachable('a bank-account statement must be rejected');
+    } catch (error) {
+      expect(error).toBeInstanceOf(StatementError);
+      expect((error as StatementError).kind).toBe('savings-statement');
+    }
+  });
 });

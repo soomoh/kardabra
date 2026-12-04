@@ -4,14 +4,13 @@
  * fresh browser context with its own storage) using the passphrase.
  */
 import { expect, test } from '@playwright/test';
-import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
+import { hdfcRows } from '../fixtures/statements';
+import { pdfUpload } from '../fixtures/textPdf';
 
 test.use({ baseURL: 'http://localhost:4174' });
 
-const fixture = fileURLToPath(
-  new URL('../fixtures/hdfc_style.csv', import.meta.url),
-);
+const fixture = pdfUpload('hdfc_style.pdf', hdfcRows);
 
 test('backup: download on one device, restore on another', async ({
   page,

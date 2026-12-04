@@ -33,8 +33,7 @@ Electronic Frontier Foundation.
 ## Runtime dependencies
 
 Each is distributed under its own licence, included in its package:
-`idb` (ISC), `react` / `react-dom` (MIT), SheetJS `xlsx` (Apache-2.0),
-`pdfjs-dist` (Apache-2.0).
+`idb` (ISC), `react` / `react-dom` (MIT), `pdfjs-dist` (Apache-2.0).
 
 ## Fonts
 

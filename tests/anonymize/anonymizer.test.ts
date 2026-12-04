@@ -82,16 +82,6 @@ describe('amounts: format and sign kept, value scaled', () => {
     expect(out).toMatch(/^INR \d+$/);
     expect(out).not.toBe('INR 2500');
   });
-
-  it('number(): scales amounts, fakes identifier-sized integers, keeps 0', () => {
-    const anon = createAnonymizer(SEED);
-    expect(anon.number(0)).toBe(0);
-    expect(anon.number(1000)).not.toBe(1000);
-    expect(Number.isInteger(anon.number(1000))).toBe(true);
-    const id = anon.number(12269090508);
-    expect(String(id)).toHaveLength(11);
-    expect(id).not.toBe(12269090508);
-  });
 });
 
 describe('card numbers, identifiers, words', () => {
@@ -165,12 +155,4 @@ it('lists vocabulary words kept inside changed text', () => {
   expect(out.startsWith('JUNE ')).toBe(true);
   expect(anon.keptVerbatim()).not.toContain('JUNE MATHEW');
   expect(anon.keptWords()).toContain('JUNE');
-});
-
-// Review fix: month-first files shift as month-first (not random digits).
-it('shifts month-first dates when told the file is month-first', () => {
-  const anon = createAnonymizer(SEED, 'mdy');
-  const out = anon.text('12/31/2025');
-  expect(out).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
-  expect(parseDate(out, 'mdy')).not.toBe('2025-12-31');
 });

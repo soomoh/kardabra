@@ -91,52 +91,14 @@ function gridPairs(
 
 /**
  * Shape (a): drop the blank cells from a row, then pair up what's left —
- * consecutive survivors i, i+1. This covers two layouts that look
- * different at the raw-column level but are the same shape once blanks
- * are filtered out:
- *   - HDFC/Axis CSV, where label and value are already next to each other:
- *     "Payment Due Date~09/11/2025~~~~~~~".
- *   - ICICI Coral's Excel export, where merged header cells leave several
- *     blank columns between a label and its value — after filtering,
- *     "Statement Date" and "13-11-2025" are adjacent, same as the CSV case.
+ * consecutive survivors i, i+1. A label and its value side by side, however
+ * many blank columns sit between them.
  */
 function adjacentPairs(row: unknown[]): Candidate[] {
-  // A cell containing '\n' belongs to shape (b) only — norm() collapses
-  // that newline to a plain space, so "Total Payment Due\n₹ 2,027.80"
-  // would otherwise still satisfy label.includes('total payment due')
-  // here too, matching as an (accidental) shape-(a) label and stealing
-  // the *next* filtered cell as its "value" instead of the text after its
-  // own newline. Excluding newline cells from this scan entirely keeps
-  // the two shapes from cross-contaminating each other's candidates.
-  const nonBlank = row.filter(
-    (cell) =>
-      cleanText(cell) !== '' &&
-      !(typeof cell === 'string' && cell.includes('\n')),
-  );
+  const nonBlank = row.filter((cell) => cleanText(cell) !== '');
   const pairs: Candidate[] = [];
   for (let i = 0; i < nonBlank.length - 1; i++) {
     pairs.push({ label: labelOf(nonBlank[i]), value: nonBlank[i + 1] });
-  }
-  return pairs;
-}
-
-/**
- * Shape (b): a single cell holding "label\nvalue" as one string — Axis's
- * xlsx packs its Payment Summary block this way, one field per cell:
- * "Payment Due Date\n30 Nov '25". Only fires on cells that actually
- * contain a newline; everything else is shape (a)'s job. Splits on the
- * *first* newline only (norm() would collapse a `\n` to a space, so this
- * must run on the raw string before any cleaning).
- */
-function newlinePairs(row: unknown[]): Candidate[] {
-  const pairs: Candidate[] = [];
-  for (const cell of row) {
-    if (typeof cell !== 'string' || !cell.includes('\n')) continue;
-    const newlineAt = cell.indexOf('\n');
-    pairs.push({
-      label: labelOf(cell.slice(0, newlineAt)),
-      value: cell.slice(newlineAt + 1),
-    });
   }
   return pairs;
 }
@@ -294,11 +256,11 @@ export function extractSummary(
       // A label row over a value row: the labels pair with the values
       // BELOW them, not with each other (adjacentPairs would pair each
       // label with its neighbouring label and shadow the real match).
-      candidates.push(...grid, ...newlinePairs(row));
+      candidates.push(...grid);
       i++; // the value row has no labels of its own
       continue;
     }
-    candidates.push(...adjacentPairs(row), ...newlinePairs(row));
+    candidates.push(...adjacentPairs(row));
   }
 
   const summary: StatementSummary = {};

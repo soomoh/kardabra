@@ -31,17 +31,18 @@ account to create.
 
 ## Statements it reads
 
-PDF, Excel (`.xlsx` and `.xls`) and CSV statements from Indian credit
-cards. It works out each file's layout from its contents, so a bank it
-hasn't seen before often works too.
+PDF statements from Indian credit cards: the ones your bank emails you or
+lets you download. It works out each file's layout from its contents, so a
+bank it hasn't seen before often works too.
 
 Locked PDFs are fine. Kardabra asks for your name and date of birth once,
 tries the password patterns banks use, and can remember a password for
 each card. Nothing you type there is kept unless you ask it to remember.
 
-If a statement isn't read correctly, the Import page can make a report with
-the numbers masked. Look it over, then share it in an issue so the format
-can be supported.
+If a statement isn't read, the Import page can make a report naming the file
+and what went wrong. The report holds no preview of the file. To share the
+statement's layout so it can be supported, use the anonymizer described in
+[CONTRIBUTING.md](CONTRIBUTING.md#never-commit-a-real-statement).
 
 ## Your privacy
 
@@ -75,9 +76,9 @@ each time.
 ## Contributing
 
 Bug reports, statement formats and code are all welcome. Please never post
-a real statement: use the masked report from the Import page, or the
-anonymizer described in [CONTRIBUTING.md](CONTRIBUTING.md), which also has
-the setup, tests and how the code is laid out.
+a real statement: to share a layout, use the anonymizer described in
+[CONTRIBUTING.md](CONTRIBUTING.md), which also has the setup, tests and how
+the code is laid out.
 
 ## Deploy
 

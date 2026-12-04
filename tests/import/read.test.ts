@@ -20,12 +20,19 @@ import { planImport } from '../../src/import/plan';
 import { commitImport } from '../../src/import/commit';
 import { getAllCards, openKardabraDb } from '../../src/db/db';
 import { readPdfText } from '../../src/parser';
+import { textPdf } from '../fixtures/textPdf';
+import { axisRows, hdfcRows, noCardNumberRows } from '../fixtures/statements';
 
 const dir = join(__dirname, '../fixtures');
 const file = (name: string, as = name): InputFile => ({
   name: as,
   bytes: new Uint8Array(readFileSync(join(dir, name))),
 });
+const written = (name: string, rows: string[][]): InputFile => ({
+  name,
+  bytes: new Uint8Array(textPdf(rows)),
+});
+const hdfc = () => written('hdfc_style.pdf', hdfcRows);
 const readPdf: PdfReader = async (bytes, passwords) =>
   readPdfText(
     await import('pdfjs-dist/legacy/build/pdf.mjs'),
@@ -38,7 +45,7 @@ const FIXTURE_PASSWORD = 'JANE2010'; // pragma: allowlist secret
 const jane = { name: 'Jane Doe', dob: { day: 20, month: 10, year: 1990 } };
 
 describe('readStatementFiles', () => {
-  it('parses an unlocked PDF like a spreadsheet', async () => {
+  it('parses an unlocked PDF', async () => {
     const { results, locked } = await readStatementFiles(
       [file('pdf_statement.pdf')],
       readPdf,
@@ -53,26 +60,45 @@ describe('readStatementFiles', () => {
 
   it('sets a locked PDF aside and still parses the rest of the batch', async () => {
     const { results, locked } = await readStatementFiles(
-      [file('pdf_statement_locked.pdf'), file('hdfc_style.csv')],
+      [file('pdf_statement_locked.pdf'), hdfc()],
       readPdf,
     );
     expect(locked.map((f) => f.name)).toEqual(['pdf_statement_locked.pdf']);
-    expect(results.map((r) => r.fileName)).toEqual(['hdfc_style.csv']);
+    expect(results.map((r) => r.fileName)).toEqual(['hdfc_style.pdf']);
     expect('parsed' in results[0]).toBe(true);
   });
 
   it('refuses a file over the size cap without parsing it', async () => {
     const huge = {
-      name: 'huge.csv',
+      name: 'huge.pdf',
       bytes: new Uint8Array(MAX_FILE_BYTES + 1),
     };
-    const { results } = await readStatementFiles(
-      [huge, file('hdfc_style.csv')],
-      readPdf,
-    );
+    const { results } = await readStatementFiles([huge, hdfc()], readPdf);
     const [outcome, ok] = planImport(results, [], []);
     expect(outcome).toMatchObject({ kind: 'rejected', errorKind: 'too-large' });
     expect(ok.kind).toBe('new-statement'); // the rest of the batch goes on
+  });
+
+  it('rejects anything that is not a PDF, whatever it is called', async () => {
+    const text = {
+      name: 'statement.pdf',
+      bytes: new TextEncoder().encode('Date,Description,Amount\n'),
+    };
+    const { results } = await readStatementFiles([text, hdfc()], readPdf);
+    const [outcome, ok] = planImport(results, [], []);
+    expect(outcome).toMatchObject({ kind: 'rejected', errorKind: 'not-pdf' });
+    expect(ok.kind).toBe('new-statement');
+  });
+
+  it('a PDF with no table says its layout isn’t supported', async () => {
+    const { results } = await readStatementFiles(
+      [written('odd.pdf', [['Statement for card'], ['Info', 'Value']])],
+      readPdf,
+    );
+    const [outcome] = planImport(results, [], []);
+    expect(outcome).toMatchObject({ kind: 'rejected', errorKind: 'no-table' });
+    if (outcome.kind !== 'rejected') return;
+    expect(outcome.advice).toMatch(/transactions in this PDF/);
   });
 
   it('contains a broken PDF to its own error result', async () => {
@@ -227,7 +253,11 @@ describe('progress', () => {
   it('reports each file done, ending at total', async () => {
     const calls: [number, number][] = [];
     await readStatementFiles(
-      [file('hdfc_style.csv'), file('axis_style.xlsx'), file('legacy.xls')],
+      [
+        hdfc(),
+        written('axis.pdf', axisRows),
+        written('no_card_number.pdf', noCardNumberRows),
+      ],
       readPdf,
       (done, total) => calls.push([done, total]),
     );

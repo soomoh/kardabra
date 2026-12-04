@@ -26,8 +26,6 @@ interface ImportReviewProps {
   assignments: ReadonlyMap<string, string>;
   committing: boolean;
   commitError?: string;
-  /** Number-masked diagnostics of unreadable files, by file name. */
-  diagnostics: Map<string, string>;
   onNickname: (key: string, value: string) => void;
   /** null when the box was emptied — "no answer yet", not day 0. */
   onDueDay: (key: string, value: number | null) => void;
@@ -51,7 +49,6 @@ function ImportReview({
   assignments,
   committing,
   commitError,
-  diagnostics,
   onNickname,
   onDueDay,
   onAssign,
@@ -99,7 +96,7 @@ function ImportReview({
   }
   const owners = questionOwners(outcomes);
   const { groups, unreadable } = reviewGroups(outcomes);
-  const feedbackEntries = feedbackEntriesFor(outcomes, diagnostics);
+  const feedbackEntries = feedbackEntriesFor(outcomes);
   const count = importCount(outcomes);
   const questions = cardQuestions(outcomes, cards, assignments);
   const unansweredCards = [...questions.keys()].filter(
@@ -221,8 +218,17 @@ function ImportReview({
               <p className="muted">
                 A local report can help add support for{' '}
                 {feedbackEntries.length === 1 ? 'this file' : 'these files'}. It
-                captures the layout with numbers masked, stays on your device,
-                and is yours to review before sharing.
+                holds file names and what went wrong, with no preview of any
+                file, stays on your device, and is yours to review before
+                sharing. To share a statement’s layout, anonymize it first: see{' '}
+                <a
+                  href="https://github.com/soomoh/kardabra/blob/main/CONTRIBUTING.md#supporting-a-new-statement-format"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  supporting a new statement format
+                </a>
+                .
               </p>
               <button onClick={downloadReport}>Download report</button>
             </div>

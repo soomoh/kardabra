@@ -1,6 +1,6 @@
 /**
  * Step zero of an import: turn a batch of dropped files into ParseResults
- * for `planImport`. Spreadsheets parse synchronously; PDFs go through
+ * for `planImport`. PDFs go through
  * pdf.js, and a password-protected PDF is set aside as `locked` so the UI
  * can ask for the cardholder's details ONCE for the whole batch, then
  * `unlockFiles` tries each bank's password patterns per file.
@@ -17,7 +17,6 @@
 import {
   looksLikePdf,
   parsePdfText,
-  parseStatementBytes,
   PdfPasswordError,
   StatementError,
   type PdfPage,
@@ -28,7 +27,6 @@ import {
   type Candidate,
   type PasswordInputs,
 } from '../lib/pdfPassword';
-import { fileDiagnostic } from './feedback';
 import type { ParseResult } from './plan';
 
 /** Statements are a few hundred kB, scanned PDFs a few MB. Anything far
@@ -44,6 +42,18 @@ export function tooLargeResult(fileName: string): ParseResult {
       'too-large',
       `file is over ${MAX_FILE_BYTES / 1024 / 1024} MB`,
       'This is too big to be a card statement. Check you picked the right file.',
+    ),
+  };
+}
+
+/** The content decides, never the name: anything without the PDF signature. */
+function notPdfResult(fileName: string): ParseResult {
+  return {
+    fileName,
+    error: new StatementError(
+      'not-pdf',
+      'not a PDF file',
+      'Kardabra reads PDF statements. Import the PDF your bank emails you, or download it from your bank’s website or app.',
     ),
   };
 }
@@ -65,8 +75,6 @@ export interface ReadResult {
   results: ParseResult[];
   /** Password-protected PDFs still waiting for the user's details. */
   locked: InputFile[];
-  /** Number-masked diagnostics for unreadable spreadsheets, by file name. */
-  diagnostics: Map<string, string>;
 }
 
 /** Parse each file; one bad file becomes one error result, never an
@@ -76,29 +84,23 @@ export async function readStatementFiles(
   readPdf: PdfReader,
   onProgress?: Progress,
 ): Promise<ReadResult> {
-  const out: ReadResult = { results: [], locked: [], diagnostics: new Map() };
+  const out: ReadResult = { results: [], locked: [] };
   for (const [index, file] of files.entries()) {
     if (index > 0) onProgress?.(index, files.length);
     if (file.bytes.length > MAX_FILE_BYTES) {
       out.results.push(tooLargeResult(file.name));
       continue;
     }
-    if (looksLikePdf(file.bytes)) {
-      try {
-        const { pages } = await readPdf(file.bytes, []);
-        out.results.push(parsePdf(file.name, pages));
-      } catch (error) {
-        if (error instanceof PdfPasswordError) out.locked.push(file);
-        else out.results.push({ fileName: file.name, error });
-      }
+    if (!looksLikePdf(file.bytes)) {
+      out.results.push(notPdfResult(file.name));
       continue;
     }
     try {
-      const parsed = parseStatementBytes(file.name, file.bytes);
-      out.results.push({ fileName: file.name, parsed });
+      const { pages } = await readPdf(file.bytes, []);
+      out.results.push(parsePdf(file.name, pages));
     } catch (error) {
-      out.results.push({ fileName: file.name, error: pdfFirst(error) });
-      out.diagnostics.set(file.name, fileDiagnostic(file.bytes));
+      if (error instanceof PdfPasswordError) out.locked.push(file);
+      else out.results.push({ fileName: file.name, error });
     }
   }
   onProgress?.(files.length, files.length);
@@ -200,20 +202,6 @@ export function skippedLockedResults(locked: InputFile[]): ParseResult[] {
       'Skipped — this PDF is password-protected. Import it again any time with your details or its password.',
     ),
   }));
-}
-
-/** An unreadable spreadsheet's easiest fix is usually the PDF statement
- * the bank already emails — the most consistent format, and one email
- * inbox instead of a bank login per card. */
-function pdfFirst(error: unknown): unknown {
-  if (!(error instanceof StatementError) || error.kind !== 'no-table') {
-    return error;
-  }
-  return new StatementError(
-    error.kind,
-    error.message,
-    'If your bank emails you PDF statements, import the PDF instead. Otherwise, download this file from your bank again.',
-  );
 }
 
 function parsePdf(fileName: string, pages: PdfPage[]): ParseResult {

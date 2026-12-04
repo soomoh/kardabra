@@ -86,7 +86,7 @@ async function main() {
   const files = process.argv.slice(2).map((p) => resolve(invokedFrom, p));
   if (files.length === 0) {
     console.error(
-      'usage: npm run anonymize -- <statement files…>  (e.g. inbox/real/*)',
+      'usage: npm run anonymize -- <statement files…>  (e.g. inbox/real/*.pdf)',
     );
     process.exit(2);
   }

@@ -1,41 +1,36 @@
 /**
- * Four months of one synthetic card (Jul–Oct 2025) in the HDFC-style CSV
- * layout, shaped to fill every Insights section: a monthly subscription
+ * Four months of one synthetic card (Jul–Oct 2025) as HDFC-style PDF
+ * statements, shaped to fill every Insights section: a monthly subscription
  * with a price rise, one that started within the data, fees, interest,
  * forex markup, cashback, a high credit balance, and a doubled charge.
  * Fabricated amounts and merchants; shared by the e2e and visual specs.
  */
 
+import { pdfUpload } from '../fixtures/textPdf';
+
 type Line = [day: string, payee: string, amount: number, side: 'Dr' | 'Cr'];
 
-function statement(
-  month: number,
-  totalDue: number,
-  lines: Line[],
-): { name: string; mimeType: string; buffer: Buffer } {
+function statement(month: number, totalDue: number, lines: Line[]) {
   const mm = String(month).padStart(2, '0');
   const next = String(month + 1).padStart(2, '0');
   const money = (n: number) =>
     n.toLocaleString('en-IN', { minimumFractionDigits: 2 });
-  const text = [
-    `Statement Date~13/${mm}/2025`,
-    `Payment Due Date~02/${next}/2025`,
-    `Total Amount Due~${money(totalDue)}`,
-    `Minimum Amount Due~${money(Math.round(totalDue * 5) / 100)}`,
-    'Credit Limit~2,00,000.00',
-    'Card Number~4823 41XX XXXX 4321',
-    '',
-    'Date~Transaction Details~Amount~Debit/Credit',
-    ...lines.map(
-      ([day, payee, amount, side]) =>
-        `${day}~${payee}~${money(amount)}~${side}`,
-    ),
-  ].join('\n');
-  return {
-    name: `hdfc_2025_${mm}.csv`,
-    mimeType: 'text/csv',
-    buffer: Buffer.from(text + '\n'),
-  };
+  return pdfUpload(`hdfc_2025_${mm}.pdf`, [
+    ['Statement Date', `13/${mm}/2025`],
+    ['Payment Due Date', `02/${next}/2025`],
+    ['Total Amount Due', money(totalDue)],
+    ['Minimum Amount Due', money(Math.round(totalDue * 5) / 100)],
+    ['Credit Limit', '2,00,000.00'],
+    ['Card Number', '4823 41XX XXXX 4321'],
+    [],
+    ['Date', 'Transaction Details', 'Amount', 'Debit/Credit'],
+    ...lines.map(([day, payee, amount, side]) => [
+      day,
+      payee,
+      money(amount),
+      side,
+    ]),
+  ]);
 }
 
 export const insightsStatements = [

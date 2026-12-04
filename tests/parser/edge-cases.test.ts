@@ -5,31 +5,10 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  parseDelimited,
   extractTransactions,
   extractSummary,
   accountLast4,
-  looksLikeExcel,
-  loadExcelRows,
 } from '../../src/parser';
-
-describe('parseDelimited — delimiter detection and quoting', () => {
-  it('picks the delimiter that yields the most real (multi-column) rows', () => {
-    // '~' produces three-column rows; comma would leave one column each.
-    expect(parseDelimited('a~b~c\nd~e~f\n')).toEqual([
-      ['a', 'b', 'c'],
-      ['d', 'e', 'f'],
-    ]);
-  });
-
-  it('keeps a delimiter and a newline that sit inside a quoted field', () => {
-    const rows = parseDelimited('a,b,c\n"has, comma\nand newline",d,e\n');
-    expect(rows).toEqual([
-      ['a', 'b', 'c'],
-      ['has, comma\nand newline', 'd', 'e'],
-    ]);
-  });
-});
 
 describe('extractTransactions — where the table stops and what it skips', () => {
   it('stops at a totals row (an amount with no date) and ignores rows past it', () => {
@@ -65,26 +44,5 @@ describe('accountLast4 — trust a card number, not any long number', () => {
       ['01/10/2025', 'SHOP', '100.00', 'Dr'],
     ];
     expect(accountLast4(rows)).toBe(null);
-  });
-});
-
-describe('Excel container detection', () => {
-  it('recognizes both Excel magic numbers and rejects anything else', () => {
-    expect(looksLikeExcel(new Uint8Array([0x50, 0x4b, 0x03, 0x04]))).toBe(true); // .xlsx (ZIP)
-    expect(looksLikeExcel(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]))).toBe(true); // .xls (OLE2)
-    expect(looksLikeExcel(new Uint8Array([1, 2, 3, 4]))).toBe(false);
-  });
-
-  it('throws a typed error when handed bytes that are not an Excel file', () => {
-    expect(() => loadExcelRows(new Uint8Array([1, 2, 3, 4]))).toThrow();
-  });
-
-  // A damaged .xlsx (zip signature, junk after) must be a rejection with
-  // advice, not SheetJS's raw "Unsupported ZIP file" read as a bug.
-  it('a damaged workbook is an understood rejection', () => {
-    const damaged = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
-    expect(() => loadExcelRows(damaged)).toThrow(
-      expect.objectContaining({ kind: 'unreadable-workbook' }),
-    );
   });
 });

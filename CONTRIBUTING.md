@@ -28,14 +28,13 @@ screenshot of each screen in light and dark, phone and desktop, under
 ## Never commit a real statement
 
 Test fixtures in `tests/fixtures/` are synthetic: fabricated data in real
-layouts (see [its README](tests/fixtures/README.md)). Regenerate the binary
-ones with `node tests/fixtures/generate.mjs`. The `.gitignore` blocks every
-statement-shaped file outside that folder.
+layouts (see [its README](tests/fixtures/README.md)). The `.gitignore`
+blocks every statement-shaped file outside that folder.
 
-To share a layout from a real statement, anonymize it first:
+To share a layout from a real PDF statement, anonymize it first:
 
 ```bash
-npm run anonymize -- path/to/statements/*
+npm run anonymize -- path/to/statements/*.pdf
 ```
 
 It replaces names, merchants and card digits, shifts dates and scales
@@ -57,13 +56,15 @@ new logic:
 - **A merchant brand**: add a line to `src/lib/merchantBrands.ts`. Order
   matters: a specific name goes before a general one.
 
-Then add a synthetic fixture with the layout to `tests/fixtures/` and a test
-that asserts the full expected parse.
+Then add the layout as synthetic rows to `tests/fixtures/statements.ts` (or
+positioned text, for a quirk of PDF geometry) and a test that asserts the
+full expected parse.
 
 ## How the code is laid out
 
-- `src/parser/`: bytes in, a parsed statement out. Pure, with no I/O. The
-  format comes from the file's magic bytes, never its extension.
+- `src/parser/`: a PDF's positioned text in, a parsed statement out. Pure,
+  with no I/O. Rows are rebuilt from the text's geometry. A file is taken for
+  a PDF by its magic bytes, never its extension.
 - `src/import/`: two phases. `planImport` decides what each file would do
   (pure), and `commitImport` writes it.
 - `src/db/`: IndexedDB through [`idb`](https://github.com/jakearchibald/idb),

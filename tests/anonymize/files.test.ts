@@ -1,61 +1,58 @@
 /**
- * The anonymizer's real contract, pinned on every committed fixture: the
- * synthetic file parses to the same *structure* as the original (so it is a
+ * The anonymizer's real contract, pinned on synthetic statements: the
+ * anonymized text parses to the same *structure* as the original (so it is a
  * valid test fixture), and none of the original's personal words survive.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
 import {
   anonymizeFile,
   isStructuralWord,
   PdfPasswordError,
 } from '../../src/anonymize';
+import { parsePdfText, readPdfText, StatementError } from '../../src/parser';
+import { textPdf } from '../fixtures/textPdf';
 import {
-  decodeText,
-  parseStatementBytes,
-  StatementError,
-} from '../../src/parser';
+  axisRows,
+  hdfcRows,
+  incellRows,
+  noCardNumberRows,
+  savingsRows,
+} from '../fixtures/statements';
 
 const dir = join(__dirname, '../fixtures');
 const read = (name: string) => new Uint8Array(readFileSync(join(dir, name)));
+const written = (rows: string[][]) => new Uint8Array(textPdf(rows));
 const SEED = 777;
 
-/** Every non-structural word in a file's text (the things that must vanish). */
+/** Every non-structural word in some text (the things that must vanish). */
 function personalWords(text: string): string[] {
   return [...new Set(text.match(/\p{L}{3,}/gu) ?? [])].filter(
     (w) => !isStructuralWord(w) && !/^[Xx]+$/.test(w), // XXXX is a card mask
   );
 }
 
-function textOf(bytes: Uint8Array): string {
-  if (bytes[0] === 0x50 || bytes[0] === 0xd0) {
-    const wb = XLSX.read(bytes, { type: 'array' });
-    return wb.SheetNames.map((n) => XLSX.utils.sheet_to_csv(wb.Sheets[n])).join(
-      '\n',
-    );
-  }
-  return decodeText(bytes);
-}
+const pagesOf = async (bytes: Uint8Array) =>
+  (await readPdfText(await import('pdfjs-dist/legacy/build/pdf.mjs'), bytes))
+    .pages;
+const textOf = (pages: { items: { s: string }[] }[]) =>
+  pages.flatMap((p) => p.items.map((i) => i.s)).join(' ');
+const anonymizedPages = (data: Uint8Array) =>
+  JSON.parse(new TextDecoder().decode(data)).pages;
 
-const CARD_FIXTURES = [
-  'hdfc_style.csv',
-  'layout3_incell.csv',
-  'axis_style.xlsx',
-  'legacy.xls',
-  'serial_dates.xlsx',
-  'windows1252.csv',
-  'utf16.csv',
-];
-
-describe.each(CARD_FIXTURES)('%s', (name) => {
-  const original = read(name);
+describe.each([
+  ['HDFC style', hdfcRows],
+  ['in-cell Cr', incellRows],
+  ['Axis style', axisRows],
+  ['no card number', noCardNumberRows],
+])('%s', (_name, rows) => {
+  const original = written(rows);
 
   it('parses to the same structure after anonymizing', async () => {
     const out = await anonymizeFile(original, { seed: SEED });
-    const before = parseStatementBytes(name, original);
-    const after = parseStatementBytes(out.fileName, out.data);
+    const before = parsePdfText('a.pdf', await pagesOf(original));
+    const after = parsePdfText('b.pdf', anonymizedPages(out.data));
 
     expect(after.transactions).toHaveLength(before.transactions.length);
     // The catastrophic failure for a fixture: a credit turning into a debit.
@@ -78,25 +75,26 @@ describe.each(CARD_FIXTURES)('%s', (name) => {
 
   it('removes every non-structural word', async () => {
     const out = await anonymizeFile(original, { seed: SEED });
-    const outText = textOf(out.data);
-    for (const word of personalWords(textOf(original))) {
+    const outText = textOf(anonymizedPages(out.data));
+    for (const word of personalWords(textOf(await pagesOf(original)))) {
       expect(outText, `"${word}" survived`).not.toContain(word);
     }
-  });
-
-  it('keeps the container type and uses a neutral file name', async () => {
-    const out = await anonymizeFile(original, { seed: SEED });
-    expect(out.fileName).toMatch(/^synthetic-[0-9a-f]{6}\.(csv|xlsx|xls)$/);
-    expect(out.data[0] === original[0] || name.endsWith('.csv')).toBe(true);
+    expect(out.fileName).toMatch(/^synthetic-[0-9a-f]{6}\.pdf-text\.json$/);
     expect(out.report).toContain('Kept exactly as-is');
   });
 });
 
 it('a bank-account statement is still rejected the same way after anonymizing', async () => {
-  const out = await anonymizeFile(read('savings_reject.csv'), { seed: SEED });
-  expect(() => parseStatementBytes(out.fileName, out.data)).toThrow(
+  const out = await anonymizeFile(written(savingsRows), { seed: SEED });
+  expect(() => parsePdfText('s.pdf', anonymizedPages(out.data))).toThrow(
     StatementError,
   );
+});
+
+it('refuses a file that is not a PDF', async () => {
+  await expect(
+    anonymizeFile(new TextEncoder().encode('Date,Description\n')),
+  ).rejects.toThrow('not a PDF');
 });
 
 describe('PDF → positioned text', () => {

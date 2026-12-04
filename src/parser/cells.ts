@@ -7,9 +7,8 @@
 /** Collapse whitespace: 'COOL COFFEE      BLR ' -> 'COOL COFFEE BLR'.
  *
  * `cell` is `unknown`, not `string`, because callers pull it straight out
- * of a row — a CSV row is always strings, but an Excel row can hold
- * numbers, booleans, or null for a blank cell — never trust the shape
- * without checking.
+ * of a row, where a cell can be missing — never trust the shape without
+ * checking.
  */
 export function cleanText(cell: unknown): string {
   const asString = cell === null || cell === undefined ? '' : String(cell);
@@ -117,7 +116,7 @@ function numberFromBody(body: string, style: DecimalStyle): number | null {
  * Recognises a leading/trailing minus, parentheses, and a Cr/Dr tag on
  * either side ('1,200.00 Cr.', 'Dr 500', '(500.00)', '-500', '500-'),
  * strips currency text ('₹', 'Rs.', 'INR'), and understands Indian lakh
- * grouping ('1,23,456.78'). Excel numeric cells may be negative.
+ * grouping ('1,23,456.78').
  *
  * `null` (a sentinel, distinct from a real 0) when the cell holds no
  * amount at all — blank, '-', text — or holds a malformed one ('12.34.56').
@@ -127,15 +126,6 @@ export function parseAmount(
   cell: unknown,
   decimal: DecimalStyle = 'dot',
 ): ParsedAmount | null {
-  if (typeof cell === 'number') {
-    if (!Number.isFinite(cell)) return null;
-    return {
-      value: Math.abs(cell),
-      negative: cell < 0,
-      plus: false,
-      marker: null,
-    };
-  }
   const parts = splitAmount(cell);
   if (parts === null) return null;
   const value = numberFromBody(parts.body, decimal);
@@ -194,7 +184,6 @@ export function isBareAmount(
   cell: unknown,
   decimal: DecimalStyle = 'dot',
 ): boolean {
-  if (typeof cell === 'number') return Number.isFinite(cell);
   const parts = splitAmount(cell);
   return (
     parts !== null &&

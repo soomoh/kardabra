@@ -97,13 +97,6 @@ function ImportPage({ navigate }: ImportPageProps) {
     shownStep.current = step;
     headingRef.current?.focus();
   }, [step]);
-  // Number-masked diagnostics for files that couldn't be parsed, keyed by file
-  // name — kept beside the plan (not in the state machine) since they're only
-  // read when building a report. Overwritten on each new batch.
-  const [diagnostics, setDiagnostics] = useState<Map<string, string>>(
-    new Map(),
-  );
-
   async function handleFiles(files: FileList) {
     setState({ stage: 'reading' });
     const inputs: InputFile[] = [];
@@ -129,7 +122,6 @@ function ImportPage({ navigate }: ImportPageProps) {
       readPdfInBrowser,
       (done, total) => setProgress({ done, total }),
     );
-    setDiagnostics(read.diagnostics);
     const results = [...unreadable, ...read.results];
     // Remembered passwords first: only files none of them opens reach the
     // password step.
@@ -387,7 +379,7 @@ function ImportPage({ navigate }: ImportPageProps) {
         if (dragDepth.current <= 0) setDragOver(false);
       }}
     >
-      <p>{dragOver ? 'Drop to read them' : 'Drag statement files here, or'}</p>
+      <p>{dragOver ? 'Drop to read them' : 'Drag statement PDFs here, or'}</p>
       {/* A real button (keyboard-reachable) opening a hidden file input;
           a <label> for a display:none input can't take focus. */}
       <button type="button" onClick={() => fileInputRef.current?.click()}>
@@ -397,6 +389,7 @@ function ImportPage({ navigate }: ImportPageProps) {
         ref={fileInputRef}
         id="statement-file-input"
         type="file"
+        accept=".pdf,application/pdf"
         multiple
         onChange={handleFileInputChange}
         hidden
@@ -461,7 +454,6 @@ function ImportPage({ navigate }: ImportPageProps) {
         assignments={state.assignments}
         committing={state.stage === 'committing'}
         commitError={state.stage === 'planned' ? state.commitError : undefined}
-        diagnostics={diagnostics}
         onNickname={updateNickname}
         onDueDay={updateDueDay}
         onAssign={(fileName, choice) =>

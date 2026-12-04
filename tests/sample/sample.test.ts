@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
-import { readFileSync } from 'node:fs';
-import { parseStatementBytes } from '../../src/parser';
+import { parseRows } from '../../src/parser';
+import { hdfcRows } from '../fixtures/statements';
 import { planImport } from '../../src/import/plan';
 import { commitImport } from '../../src/import/commit';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -36,10 +36,10 @@ describe('sampleStatementFiles', () => {
   ])('dates the statements back from %s', (today, statementDates, due) => {
     const files = sampleStatementFiles(today);
     const slash = (iso: string) => iso.split('-').reverse().join('/');
-    expect(files.map((f) => f.text.split('\n')[0])).toEqual(
-      statementDates.map((d) => `Statement Date~${slash(d)}`),
+    expect(files.map((f) => f.rows[0])).toEqual(
+      statementDates.map((d) => ['Statement Date', slash(d)]),
     );
-    expect(files[3].text.split('\n')[1]).toBe(`Payment Due Date~${slash(due)}`);
+    expect(files[3].rows[1]).toEqual(['Payment Due Date', slash(due)]);
   });
 });
 
@@ -80,11 +80,8 @@ describe('sample data in the database', () => {
     const db = await openKardabraDb();
     await loadSampleData(db, today);
     const sampleId = await getSampleCardId(db);
-    const name = 'hdfc_style.csv';
-    const parsed = parseStatementBytes(
-      name,
-      readFileSync(new URL(`../fixtures/${name}`, import.meta.url)),
-    );
+    const name = 'hdfc_style.pdf';
+    const parsed = parseRows(name, hdfcRows);
     const [outcome] = planImport(
       [{ fileName: name, parsed }],
       await getAllCards(db),

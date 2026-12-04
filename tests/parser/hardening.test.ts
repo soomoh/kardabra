@@ -9,20 +9,15 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  parseStatementBytes,
+  parseRows,
   parseAmount,
   parseDate,
-  extractTransactions,
   resolveTable,
 } from '../../src/parser';
 import { inferDateOrder } from '../../src/parser/dates';
 import { inferDecimalStyle } from '../../src/parser/locale';
 
-const enc = new TextEncoder();
-const q = (c: string) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
-const csv = (rows: string[][], d = ',') =>
-  rows.map((r) => r.map(q).join(d)).join('\n') + '\n';
-const parse = (text: string) => parseStatementBytes('p.csv', enc.encode(text));
+const parse = (rows: string[][]) => parseRows('p.pdf', rows);
 const H3 = ['Date', 'Description', 'Amount'];
 
 describe('parseAmount — magnitude plus explicit sign information', () => {
@@ -42,15 +37,13 @@ describe('parseAmount — magnitude plus explicit sign information', () => {
     ['-500.00', { value: 500, negative: true, plus: false, marker: null }],
     ['500.00-', { value: 500, negative: true, plus: false, marker: null }],
     ['(500.00)', { value: 500, negative: true, plus: false, marker: null }],
-    [-12.5, { value: 12.5, negative: true, plus: false, marker: null }],
-    [0, { value: 0, negative: false, plus: false, marker: null }],
     ['0.00', { value: 0, negative: false, plus: false, marker: null }],
   ];
   it.each(cases)('%j', (cell, expected) => {
     expect(parseAmount(cell)).toEqual(expected);
   });
 
-  it.each(['12.34.56', '', ' - ', null, undefined, 'abc', '05/11/2025', NaN])(
+  it.each(['12.34.56', '', ' - ', null, undefined, 'abc', '05/11/2025'])(
     '%j is null (a sentinel), never NaN or a guessed number',
     (cell) => {
       expect(parseAmount(cell)).toBeNull();
@@ -76,21 +69,16 @@ describe('per-file locale inference', () => {
   });
 
   it('parses a decimal-comma statement end to end with correct signs', () => {
-    const r = parse(
-      csv(
-        [
-          ['Date', 'Description', 'Amount', 'Debit/Credit'],
-          ['05/11/2025', 'SHOP', '1.234,56', 'Dr'],
-          ['06/11/2025', 'REFUND', '12,50', 'Cr'],
-        ],
-        ';',
-      ),
-    );
+    const r = parse([
+      ['Date', 'Description', 'Amount', 'Debit/Credit'],
+      ['05/11/2025', 'SHOP', '1.234,56', 'Dr'],
+      ['06/11/2025', 'REFUND', '12,50', 'Cr'],
+    ]);
     expect(r.transactions.map((t) => t.amount)).toEqual([-1234.56, 12.5]);
   });
 
   it('still reads Indian lakh grouping in a dot-decimal file', () => {
-    const r = parse(csv([H3, ['05/11/2025', 'SHOP', '1,23,456.78']]));
+    const r = parse([H3, ['05/11/2025', 'SHOP', '1,23,456.78']]);
     expect(r.transactions[0].amount).toBe(-123456.78);
   });
 
@@ -105,14 +93,12 @@ describe('per-file locale inference', () => {
   });
 
   it('reads a whole month-first file as month-first, including summary dates', () => {
-    const r = parse(
-      csv([
-        ['Statement Date', '11/25/2025'],
-        H3,
-        ['11/05/2025', 'SHOP A', '100.00'],
-        ['11/13/2025', 'SHOP B', '200.00'],
-      ]),
-    );
+    const r = parse([
+      ['Statement Date', '11/25/2025'],
+      H3,
+      ['11/05/2025', 'SHOP A', '100.00'],
+      ['11/13/2025', 'SHOP B', '200.00'],
+    ]);
     expect(r.transactions.map((t) => t.dateISO)).toEqual([
       '2025-11-05',
       '2025-11-13',
@@ -140,34 +126,30 @@ describe('dates — extra formats', () => {
 
 describe('sign pinning (catastrophic failure mode)', () => {
   it('a refund written as -500.00 is money IN (+500), never spend', () => {
-    const r = parse(csv([H3, ['05/11/2025', 'REFUND', '-500.00']]));
+    const r = parse([H3, ['05/11/2025', 'REFUND', '-500.00']]);
     expect(r.transactions[0].amount).toBe(500);
   });
   it('a plain amount with no marker is money OUT (negative)', () => {
-    const r = parse(csv([H3, ['05/11/2025', 'SHOP', '500.00']]));
+    const r = parse([H3, ['05/11/2025', 'SHOP', '500.00']]);
     expect(r.transactions[0].amount).toBe(-500);
   });
   it('an explicit marker column beats a stray minus: "-100" with Dr stays a debit', () => {
-    const r = parse(
-      csv([
-        ['Date', 'Description', 'Amount', 'Dr/Cr'],
-        ['05/11/2025', 'SHOP', '-100.00', 'Dr'],
-      ]),
-    );
+    const r = parse([
+      ['Date', 'Description', 'Amount', 'Dr/Cr'],
+      ['05/11/2025', 'SHOP', '-100.00', 'Dr'],
+    ]);
     expect(r.transactions[0].amount).toBe(-100);
   });
   it('a zero amount is +0, not negative zero', () => {
-    const r = parse(csv([H3, ['05/11/2025', 'FREE', '0.00']]));
+    const r = parse([H3, ['05/11/2025', 'FREE', '0.00']]);
     expect(Object.is(r.transactions[0].amount, 0)).toBe(true);
   });
   it('a "Transaction type" column of Domestic/International is not a marker', () => {
-    const r = parse(
-      csv([
-        ['Transaction type', 'Date', 'Description', 'Amt', 'Debit / Credit'],
-        ['Domestic', '05/11/2025', 'SHOP', '100.00', ' '],
-        ['Domestic', '06/11/2025', 'REFUND', '40.00', 'Cr'],
-      ]),
-    );
+    const r = parse([
+      ['Transaction type', 'Date', 'Description', 'Amt', 'Debit / Credit'],
+      ['Domestic', '05/11/2025', 'SHOP', '100.00', ' '],
+      ['Domestic', '06/11/2025', 'REFUND', '40.00', 'Cr'],
+    ]);
     expect(r.transactions.map((t) => t.amount)).toEqual([-100, 40]);
   });
   it.each([
@@ -176,24 +158,20 @@ describe('sign pinning (catastrophic failure mode)', () => {
     ['D', -100],
     ['C', 100],
   ])('"Txn Type" values %j -> %i', (value, expected) => {
-    const r = parse(
-      csv([
-        ['Date', 'Description', 'Amount', 'Txn Type'],
-        ['05/11/2025', 'X', '100.00', value],
-      ]),
-    );
+    const r = parse([
+      ['Date', 'Description', 'Amount', 'Txn Type'],
+      ['05/11/2025', 'X', '100.00', value],
+    ]);
     expect(r.transactions[0].amount).toBe(expected);
   });
 });
 
 describe('amount column choice', () => {
   it('prefers the rupee column over a foreign-currency column, whatever the order', () => {
-    const r = parse(
-      csv([
-        ['Date', 'Details', 'Amount (in Rs.)', 'Foreign Currency Amount'],
-        ['05/11/2025', 'INTL SHOP', '1,000.00', 'USD 12.00'],
-      ]),
-    );
+    const r = parse([
+      ['Date', 'Details', 'Amount (in Rs.)', 'Foreign Currency Amount'],
+      ['05/11/2025', 'INTL SHOP', '1,000.00', 'USD 12.00'],
+    ]);
     expect(r.transactions[0].amount).toBe(-1000);
   });
   it('resolves the rupee column when the foreign one comes first', () => {
@@ -212,117 +190,90 @@ describe('amount column choice', () => {
 
 describe('transaction loop — skip vs stop', () => {
   it('an undated TOTAL row still ends the table (rows below are not transactions)', () => {
-    const r = parse(
-      csv([
-        H3,
-        ['05/11/2025', 'SHOP A', '100.00'],
-        ['', 'TOTAL', '100.00'],
-        ['06/11/2025', 'BELOW THE TOTAL', '50.00'],
-      ]),
-    );
+    const r = parse([
+      H3,
+      ['05/11/2025', 'SHOP A', '100.00'],
+      ['', 'TOTAL', '100.00'],
+      ['06/11/2025', 'BELOW THE TOTAL', '50.00'],
+    ]);
     expect(r.transactions.map((t) => t.payee)).toEqual(['SHOP A']);
   });
 
   it('a merchant merely containing "total" is a transaction, not a bookkeeping line', () => {
-    const r = parse(csv([H3, ['05/11/2025', 'TOTAL WINE AND MORE', '100.00']]));
+    const r = parse([H3, ['05/11/2025', 'TOTAL WINE AND MORE', '100.00']]);
     expect(r.transactions.map((t) => t.payee)).toEqual(['TOTAL WINE AND MORE']);
   });
 
   it('a dated Opening Balance ... Cr is not a +credit', () => {
-    const r = parse(
-      csv([
-        H3,
-        ['01/11/2025', 'Opening Balance', '5,000.00 Cr'],
-        ['05/11/2025', 'SHOP', '100.00'],
-      ]),
-    );
+    const r = parse([
+      H3,
+      ['01/11/2025', 'Opening Balance', '5,000.00 Cr'],
+      ['05/11/2025', 'SHOP', '100.00'],
+    ]);
     expect(r.transactions.map((t) => t.amount)).toEqual([-100]);
   });
 
   it('an unreadable date with an amount is skipped WITH a warning and keeps the rest', () => {
-    const r = parse(
-      csv([
-        H3,
-        ['31/02/2025', 'IMPOSSIBLE DAY', '100.00'],
-        ['06/11/2025', 'SHOP B', '200.00'],
-      ]),
-    );
+    const r = parse([
+      H3,
+      ['31/02/2025', 'IMPOSSIBLE DAY', '100.00'],
+      ['06/11/2025', 'SHOP B', '200.00'],
+    ]);
     expect(r.transactions.map((t) => t.payee)).toEqual(['SHOP B']);
     expect(r.warnings).toHaveLength(1);
     expect(r.warnings[0]).toMatchObject({ kind: 'skipped-row', row: 1 });
   });
 
   it('a clean file has no warnings', () => {
-    const r = parse(csv([H3, ['05/11/2025', 'SHOP', '100.00']]));
+    const r = parse([H3, ['05/11/2025', 'SHOP', '100.00']]);
     expect(r.warnings).toEqual([]);
   });
 
   it('a section title is not glued to the previous payee', () => {
-    const r = parse(
-      csv([
-        H3,
-        ['05/11/2025', 'SHOP A', '100.00'],
-        ['', 'Primary Card 4XXX XXXX XXXX 1234', ''],
-        ['', 'ADD-ON CARD', ''],
-        ['06/11/2025', 'SHOP B', '200.00'],
-      ]),
-    );
+    const r = parse([
+      H3,
+      ['05/11/2025', 'SHOP A', '100.00'],
+      ['', 'Primary Card 4XXX XXXX XXXX 1234', ''],
+      ['', 'ADD-ON CARD', ''],
+      ['06/11/2025', 'SHOP B', '200.00'],
+    ]);
     expect(r.transactions.map((t) => t.payee)).toEqual(['SHOP A', 'SHOP B']);
   });
 
   it('a balance line after a transaction is not glued either', () => {
-    const r = parse(
-      csv([
-        H3,
-        ['05/11/2025', 'SHOP A', '100.00'],
-        ['', 'Previous Balance', ''],
-        ['06/11/2025', 'SHOP B', '200.00'],
-      ]),
-    );
+    const r = parse([
+      H3,
+      ['05/11/2025', 'SHOP A', '100.00'],
+      ['', 'Previous Balance', ''],
+      ['06/11/2025', 'SHOP B', '200.00'],
+    ]);
     expect(r.transactions.map((t) => t.payee)).toEqual(['SHOP A', 'SHOP B']);
   });
 
-  it('extractTransactions accepts Excel numeric cells, including negative (credit)', () => {
-    const header = ['Date', 'Description', 'Amount'];
-    const serial = 45964; // 2025-11-03
-    expect(
-      extractTransactions([
-        header,
-        [serial, 'SHOP', 250],
-        [serial, 'REFUND', -75],
-      ]).map((t) => t.amount),
-    ).toEqual([-250, 75]);
-  });
-
   it('an HDFC-style rewards block under the table ends it without warnings', () => {
-    const r = parse(
-      csv(
-        [
-          [
-            'Transaction type',
-            'Name',
-            'DATE',
-            'Description',
-            'Pts',
-            'AMT',
-            'Debit / Credit',
-          ],
-          ['Domestic', 'X', '20/09/2025', 'SHOP', '', '100', ' '],
-          [],
-          [
-            'Opening Bal',
-            'Earned',
-            'Disbursed',
-            'Adjusted',
-            'Closing Balance',
-            'Expiring in 30 days',
-            'Expiring in 60 days',
-          ],
-          ['13004', '201', '0', '0', '13205', '0', '0'],
-        ],
-        '~',
-      ),
-    );
+    const r = parse([
+      [
+        'Transaction type',
+        'Name',
+        'DATE',
+        'Description',
+        'Pts',
+        'AMT',
+        'Debit / Credit',
+      ],
+      ['Domestic', 'X', '20/09/2025', 'SHOP', '', '100', ' '],
+      [],
+      [
+        'Opening Bal',
+        'Earned',
+        'Disbursed',
+        'Adjusted',
+        'Closing Balance',
+        'Expiring in 30 days',
+        'Expiring in 60 days',
+      ],
+      ['13004', '201', '0', '0', '13205', '0', '0'],
+    ]);
     expect(r.transactions.map((t) => t.amount)).toEqual([-100]);
     expect(r.warnings).toEqual([]);
   });
@@ -339,7 +290,7 @@ describe('summary — labels, grids, credit balance, reconciliation', () => {
     ['Pay By', '25/11/2025', 'paymentDueDateISO', '2025-11-25'],
     ['Payment Due On', '25/11/2025', 'paymentDueDateISO', '2025-11-25'],
   ])('label %j -> %s = %j', (label, value, field, expected) => {
-    const s = parse(csv([[label, value], ...body])).summary as Record<
+    const s = parse([[label, value], ...body]).summary as Record<
       string,
       unknown
     >;
@@ -347,67 +298,59 @@ describe('summary — labels, grids, credit balance, reconciliation', () => {
   });
 
   it('an explicit Statement Date beats a Statement Period end date', () => {
-    const s = parse(
-      csv([
-        ['Statement Period', '11/10/2025 - 10/11/2025'],
-        ['Statement Date', '12/11/2025'],
-        ...body,
-      ]),
-    ).summary;
+    const s = parse([
+      ['Statement Period', '11/10/2025 - 10/11/2025'],
+      ['Statement Date', '12/11/2025'],
+      ...body,
+    ]).summary;
     expect(s.statementDateISO).toBe('2025-11-12');
   });
 
   it('reads "A TO B" period ranges (ICICI Coral)', () => {
-    const s = parse(
-      csv([['Statement Period', '24-10-2025 TO 13-11-2025'], ...body]),
-    ).summary;
+    const s = parse([
+      ['Statement Period', '24-10-2025 TO 13-11-2025'],
+      ...body,
+    ]).summary;
     expect(s.statementDateISO).toBe('2025-11-13');
   });
 
   it('a credit balance is totalDue 0 with the surplus in creditBalance', () => {
-    const s = parse(
-      csv([['Total Amount Due', '1,200.00 Cr'], ...body]),
-    ).summary;
+    const s = parse([['Total Amount Due', '1,200.00 Cr'], ...body]).summary;
     expect(s.totalDue).toBe(0);
     expect(s.creditBalance).toBe(1200);
   });
   it('a negative total due is a credit balance too', () => {
-    const s = parse(csv([['Total Amount Due', '-1,200.00'], ...body])).summary;
+    const s = parse([['Total Amount Due', '-1,200.00'], ...body]).summary;
     expect(s.totalDue).toBe(0);
     expect(s.creditBalance).toBe(1200);
   });
   it('an ordinary total due sets no creditBalance', () => {
-    const s = parse(csv([['Total Amount Due', '1,200.00'], ...body])).summary;
+    const s = parse([['Total Amount Due', '1,200.00'], ...body]).summary;
     expect(s.totalDue).toBe(1200);
     expect(s.creditBalance).toBeUndefined();
   });
 
   it('pairs an HDFC Account Summary label row with the value row below by column', () => {
-    const r = parse(
-      csv(
-        [
-          ['Account Summary'],
-          [
-            'Opening Bal',
-            '-',
-            'Payment / Credit',
-            '+',
-            'Purchases / Debits',
-            '+',
-            'Finance Charges',
-            '=',
-            'Total Dues',
-          ],
-          ['7628.49', '-', '8416.7', '+', '3460', '+', '0', '=', '2672'],
-          ['Past Dues (If any)'],
-          ['Overlimit', '3 Months', 'Current Dues', 'Minimum Amount Due'],
-          ['0', '0', '360', '360'],
-          ['DATE', 'Description', 'AMT', 'Debit / Credit'],
-          ['20/09/2025', 'SHOP', '100', ' '],
-        ],
-        '~',
-      ),
-    );
+    const r = parse([
+      ['Account Summary'],
+      [
+        'Opening Bal',
+        '-',
+        'Payment / Credit',
+        '+',
+        'Purchases / Debits',
+        '+',
+        'Finance Charges',
+        '=',
+        'Total Dues',
+      ],
+      ['7628.49', '-', '8416.7', '+', '3460', '+', '0', '=', '2672'],
+      ['Past Dues (If any)'],
+      ['Overlimit', '3 Months', 'Current Dues', 'Minimum Amount Due'],
+      ['0', '0', '360', '360'],
+      ['DATE', 'Description', 'AMT', 'Debit / Credit'],
+      ['20/09/2025', 'SHOP', '100', ' '],
+    ]);
     expect(r.summary).toEqual({
       openingBalance: 7628.49,
       paymentsTotal: 8416.7,
@@ -419,36 +362,29 @@ describe('summary — labels, grids, credit balance, reconciliation', () => {
   });
 
   it('the real Minimum Amount Due row wins over the Past Dues repeat', () => {
-    const s = parse(
-      csv(
-        [
-          ['Minimum Amount Due', '617.28'],
-          ['Past Dues'],
-          ['Overlimit', 'Current Dues', 'Minimum Amount Due'],
-          ['0', '9999', '9999'],
-          ['DATE', 'Description', 'AMT', 'Debit / Credit'],
-          ['20/09/2025', 'SHOP', '100', ' '],
-        ],
-        '~',
-      ),
-    ).summary;
+    const s = parse([
+      ['Minimum Amount Due', '617.28'],
+      ['Past Dues'],
+      ['Overlimit', 'Current Dues', 'Minimum Amount Due'],
+      ['0', '9999', '9999'],
+      ['DATE', 'Description', 'AMT', 'Debit / Credit'],
+      ['20/09/2025', 'SHOP', '100', ' '],
+    ]).summary;
     expect(s.minDue).toBe(617.28);
   });
 
   it('captures ICICI reconciliation labels', () => {
-    const s = parse(
-      csv([
-        [
-          'Previous Balance',
-          'INR 925.65',
-          'Payments and Other Credits',
-          'INR 925.65',
-        ],
-        ['Purchases and Other Charges', 'INR 310.80'],
-        ['Transaction Date', 'Details', 'Amount (INR)'],
-        ['03-11-2025', 'SHOP', '310.80'],
-      ]),
-    ).summary;
+    const s = parse([
+      [
+        'Previous Balance',
+        'INR 925.65',
+        'Payments and Other Credits',
+        'INR 925.65',
+      ],
+      ['Purchases and Other Charges', 'INR 310.80'],
+      ['Transaction Date', 'Details', 'Amount (INR)'],
+      ['03-11-2025', 'SHOP', '310.80'],
+    ]).summary;
     expect(s).toMatchObject({
       openingBalance: 925.65,
       paymentsTotal: 925.65,
@@ -457,7 +393,7 @@ describe('summary — labels, grids, credit balance, reconciliation', () => {
   });
 
   it('captures Axis Opening Balance', () => {
-    const s = parse(csv([['Opening Balance', '₹ 878.00'], ...body])).summary;
+    const s = parse([['Opening Balance', '₹ 878.00'], ...body]).summary;
     expect(s.openingBalance).toBe(878);
   });
 });
@@ -475,18 +411,16 @@ describe('currency', () => {
     ['GBP 100.00', 'GBP'],
     ['100.00', 'INR'], // nothing says otherwise
   ])('amount cell %j -> %s', (cell, code) => {
-    expect(parse(csv([H3, ['05/11/2025', 'SHOP', cell]])).currency).toBe(code);
+    expect(parse([H3, ['05/11/2025', 'SHOP', cell]]).currency).toBe(code);
   });
 
   it('a foreign-spend column on a rupee statement does not flip the currency', () => {
-    const r = parse(
-      csv([
-        ['Date', 'Details', 'Foreign Amount', 'Amount (in Rs.)'],
-        ['05/11/2025', 'A', 'USD 12.00', '1,000.00'],
-        ['06/11/2025', 'B', 'USD 13.00', '1,100.00'],
-        ['07/11/2025', 'C', 'USD 14.00', '1,200.00'],
-      ]),
-    );
+    const r = parse([
+      ['Date', 'Details', 'Foreign Amount', 'Amount (in Rs.)'],
+      ['05/11/2025', 'A', 'USD 12.00', '1,000.00'],
+      ['06/11/2025', 'B', 'USD 13.00', '1,100.00'],
+      ['07/11/2025', 'C', 'USD 14.00', '1,200.00'],
+    ]);
     expect(r.currency).toBe('INR');
   });
 });

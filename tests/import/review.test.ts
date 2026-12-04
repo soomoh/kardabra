@@ -113,8 +113,8 @@ it('reports unreadable files, not understood skips', () => {
         error: new StatementError('too-large', 'm', 'a'),
       },
       {
-        fileName: 'broken.xlsx',
-        error: new StatementError('unreadable-workbook', 'm', 'a'),
+        fileName: 'notes.txt',
+        error: new StatementError('not-pdf', 'm', 'a'),
       },
       { fileName: 'odd.csv', error: new StatementError('no-table', 'm', 'a') },
       { fileName: 'bug.csv', error: new Error('boom') },
@@ -122,10 +122,10 @@ it('reports unreadable files, not understood skips', () => {
     [],
     [],
   );
-  const entries = feedbackEntriesFor(outcomes, new Map([['odd.csv', 'shape']]));
-  expect(entries.map((e) => [e.fileName, e.kind, e.diagnostic])).toEqual([
-    ['odd.csv', 'rejected', 'shape'],
-    ['bug.csv', 'failed', undefined],
+  const entries = feedbackEntriesFor(outcomes);
+  expect(entries.map((e) => [e.fileName, e.kind])).toEqual([
+    ['odd.csv', 'rejected'],
+    ['bug.csv', 'failed'],
   ]);
 });
 

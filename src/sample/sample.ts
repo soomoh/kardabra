@@ -1,9 +1,9 @@
 /**
  * Sample data for the demo site (lib/sites.ts): four months of one
  * fabricated card, so a visitor can see every screen (dashboard, card page,
- * Insights) before trusting the app with a real statement. The statements are generated as CSV text and
- * go through the real parser and import, so the sample can never show
- * something a real import wouldn't. Dates count back from today, so the
+ * Insights) before trusting the app with a real statement. The statements are
+ * generated as rows and go through the real row reader and import, so the
+ * sample can never show something a real import wouldn't. Dates count back from today, so the
  * newest bill is always due in about ten days rather than long overdue.
  */
 
@@ -16,7 +16,7 @@ import {
   putSetting,
 } from '../db/db';
 import { addDaysISO, todayISO } from '../lib/dates';
-import { parseStatementBytes } from '../parser';
+import { parseRows } from '../parser';
 import {
   NEW_CARD,
   cardInputKey,
@@ -97,7 +97,7 @@ const MONTHS: { totalDue: number; lines: Line[] }[] = [
 const money = (n: number) =>
   n.toLocaleString('en-IN', { minimumFractionDigits: 2 });
 
-/** 'YYYY-MM-DD' → 'DD/MM/YYYY', the layout the CSV below uses. */
+/** 'YYYY-MM-DD' → 'DD/MM/YYYY', the layout the rows below use. */
 const slashDate = (iso: string) => iso.split('-').reverse().join('/');
 
 /** The same day of the month, `count` months earlier (day ≤ 28, so it
@@ -116,32 +116,31 @@ function newestStatementDate(today: string): string {
   return `${y}-${m}-${String(Math.min(Number(d), 28)).padStart(2, '0')}`;
 }
 
-/** The sample statements as files, newest dated so its bill falls due
- * about ten days after `today`. HDFC-style `~`-separated CSV. */
+/** The sample statements as rows of cells, newest dated so its bill falls
+ * due about ten days after `today`. HDFC-style layout. */
 export function sampleStatementFiles(
   today: string,
-): { name: string; text: string }[] {
+): { name: string; rows: string[][] }[] {
   const newest = newestStatementDate(today);
   return MONTHS.map(({ totalDue, lines }, index) => {
     const statementDate = monthsBefore(newest, MONTHS.length - 1 - index);
     const previous = monthsBefore(statementDate, 1);
-    const text = [
-      `Statement Date~${slashDate(statementDate)}`,
-      `Payment Due Date~${slashDate(addDaysISO(statementDate, 20))}`,
-      `Total Amount Due~${money(totalDue)}`,
-      `Minimum Amount Due~${money(Math.round(totalDue * 5) / 100)}`,
-      'Credit Limit~2,00,000.00',
-      '',
-      'Date~Transaction Details~Amount~Debit/Credit',
-      ...lines.map(
-        ([day, payee, amount, side]) =>
-          `${slashDate(addDaysISO(previous, day))}~${payee}~${money(amount)}~${side}`,
-      ),
-    ].join('\n');
-    return {
-      name: `sample_${statementDate.slice(0, 7)}.csv`,
-      text: text + '\n',
-    };
+    const rows = [
+      ['Statement Date', slashDate(statementDate)],
+      ['Payment Due Date', slashDate(addDaysISO(statementDate, 20))],
+      ['Total Amount Due', money(totalDue)],
+      ['Minimum Amount Due', money(Math.round(totalDue * 5) / 100)],
+      ['Credit Limit', '2,00,000.00'],
+      [],
+      ['Date', 'Transaction Details', 'Amount', 'Debit/Credit'],
+      ...lines.map(([day, payee, amount, side]) => [
+        slashDate(addDaysISO(previous, day)),
+        payee,
+        money(amount),
+        side,
+      ]),
+    ];
+    return { name: `sample_${statementDate.slice(0, 7)}.pdf`, rows };
   });
 }
 
@@ -199,9 +198,9 @@ async function load(
     await remove(db);
   }
   const [first, ...rest] = sampleStatementFiles(today).map(
-    ({ name, text }): ParseResult => ({
+    ({ name, rows }): ParseResult => ({
       fileName: name,
-      parsed: parseStatementBytes(name, new TextEncoder().encode(text)),
+      parsed: parseRows(name, rows),
     }),
   );
 

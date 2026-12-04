@@ -15,7 +15,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    // Node tooling scripts (fixture generator) run outside the browser.
+    // Node tooling scripts run outside the browser.
     files: ['**/*.mjs'],
     languageOptions: {
       globals: {

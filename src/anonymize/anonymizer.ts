@@ -15,17 +15,11 @@
  * to reversing the output, so nothing here exposes them.
  */
 
-import type { DateOrder } from '../parser';
 import { isStructuralWord } from './vocabulary';
 
 export interface Anonymizer {
-  /** Anonymize free text (a CSV cell, a spreadsheet string, a PDF line). */
+  /** Anonymize free text (a PDF line). */
   text(value: string): string;
-  /** A whole cell that is just a number: scaled like an amount, unless it is
-   * too large to be money (then it's an identifier and gets fake digits). */
-  number(value: number): number;
-  /** A spreadsheet date serial (days since 1899-12-30), shifted. */
-  dateSerial(value: number): number;
   /** Distinct inputs that contained letters and came out unchanged — the
    * short list a human reviews before sharing. */
   keptVerbatim(): string[];
@@ -153,12 +147,8 @@ function groupLike(intPart: string, like: string): string {
   return [...parts, last3].join(',');
 }
 
-/** `dateOrder`: how the file writes numeric dates (see parser inferDateOrder);
- * day-first by default. */
-export function createAnonymizer(
-  seed: number = randomSeed(),
-  dateOrder: DateOrder = 'dmy',
-): Anonymizer {
+/** Numeric dates are read day-first. */
+export function createAnonymizer(seed: number = randomSeed()): Anonymizer {
   const rand = prng(seed);
   // Offset: 30–400 days back; factor: 0.55–1.45, never ~1.
   const offsetDays = -(30 + Math.floor(rand() * 371));
@@ -247,14 +237,12 @@ export function createAnonymizer(
     }
     if (groups.dmy) {
       const sep = groups.sep!;
-      const [a, b, y] = match.split(sep);
-      const [d, m] = dateOrder === 'mdy' ? [b, a] : [a, b];
+      const [d, m, y] = match.split(sep);
       const out = shift(year(y), Number(m), Number(d));
       if (out === null) return fakeDigitsIn(match);
       const day = pad(out.getUTCDate(), d.length);
       const month = pad(out.getUTCMonth() + 1, m.length);
-      const first = dateOrder === 'mdy' ? [month, day] : [day, month];
-      return [...first, yearLike(out.getUTCFullYear(), y)].join(sep);
+      return [day, month, yearLike(out.getUTCFullYear(), y)].join(sep);
     }
     if (groups.dmon) {
       const m = /^(\d{1,2})([ -])(\p{L}+)(\.?,?)([ -])('?)(\d+)$/u.exec(match);
@@ -312,17 +300,6 @@ export function createAnonymizer(
         for (const w of wordsThisCall) keptWords.add(w.toUpperCase());
       }
       return out;
-    },
-    number(value: number): number {
-      if (!Number.isFinite(value) || value === 0) return value;
-      if (Number.isInteger(value) && Math.abs(value) >= 1e9) {
-        return Number(fakeDigits(String(Math.abs(value)))) * Math.sign(value);
-      }
-      const decimals = Number.isInteger(value) ? 0 : 2;
-      return Number((value * factor).toFixed(decimals));
-    },
-    dateSerial(value: number): number {
-      return value + offsetDays;
     },
     keptVerbatim(): string[] {
       return [...kept].sort();

@@ -4,11 +4,10 @@
  * choice still applied.
  */
 import { expect, test } from '@playwright/test';
-import { fileURLToPath } from 'node:url';
+import { hdfcRows } from '../fixtures/statements';
+import { pdfUpload } from '../fixtures/textPdf';
 
-const fixture = fileURLToPath(
-  new URL('../fixtures/hdfc_style.csv', import.meta.url),
-);
+const fixture = pdfUpload('hdfc_style.pdf', hdfcRows);
 
 test('your data: counts what is stored, and erase everything empties it', async ({
   page,

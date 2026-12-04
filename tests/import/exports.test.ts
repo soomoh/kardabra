@@ -1,5 +1,5 @@
 /**
- * Transaction exports (a bank's "download transactions" CSV): rows over any
+ * Transaction exports (a bank's "download transactions" file): rows over any
  * date range, no statement date. Each is cut into one piece per billing
  * cycle, rows already stored are left out, and a statement takes its rows
  * back from exports. The catastrophic failures: spend counted twice, and
@@ -21,7 +21,6 @@ import {
   type ParseResult,
 } from '../../src/import/plan';
 import { commitImport } from '../../src/import/commit';
-import { readStatementFiles } from '../../src/import/read';
 import {
   getAllCards,
   getAllCycles,
@@ -251,7 +250,7 @@ describe('stored files that are not exports', () => {
   // ICICI/Axis style: due date and total, but no statement date.
   const undated = (period: string, rows: Transaction[]): ParsedStatement => ({
     ...statement,
-    fileName: `undated-${period}.xlsx`,
+    fileName: `undated-${period}.pdf`,
     summary: { paymentDueDateISO: `${period}-28`, totalDue: 100 },
     transactions: rows,
   });
@@ -451,30 +450,10 @@ describe('statements', () => {
   it('a statement missing only its date is one file, never cut', () => {
     const undated: ParsedStatement = {
       ...statement,
-      fileName: 'myzone.xlsx',
+      fileName: 'myzone.pdf',
       summary: { paymentDueDateISO: '2025-11-09', totalDue: 100 },
       transactions: [row('2025-09-25', -1), row('2025-10-15', -2)],
     };
     expect(planImport([ok(undated)], [], [])).toHaveLength(1);
-  });
-});
-
-describe('an unreadable spreadsheet', () => {
-  it('suggests the PDF statement first', async () => {
-    const bytes = new TextEncoder().encode(
-      'Statement for card\nSl,Info,Value\n1,x,100\n',
-    );
-    const { results } = await readStatementFiles(
-      [{ name: 'odd.csv', bytes }],
-      async () => {
-        throw new Error('no PDFs here');
-      },
-    );
-    const [outcome] = planImport(results, [], []);
-    expect(outcome).toMatchObject({ kind: 'rejected', errorKind: 'no-table' });
-    if (outcome.kind !== 'rejected') return;
-    expect(outcome.advice).toMatch(
-      /^If your bank emails you PDF statements, import the PDF instead\./,
-    );
   });
 });

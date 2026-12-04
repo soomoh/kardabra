@@ -4,12 +4,11 @@
  * no request beyond localhost while doing it (the app's privacy promise).
  */
 import { expect, test } from '@playwright/test';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { axisRows, hdfcRows, noCardNumberRows } from '../fixtures/statements';
+import { pdfUpload } from '../fixtures/textPdf';
 
-const fixture = fileURLToPath(
-  new URL('../fixtures/hdfc_style.csv', import.meta.url),
-);
+const fixture = pdfUpload('hdfc_style.pdf', hdfcRows);
 
 test('import a statement and see it on the dashboard, with no network', async ({
   page,
@@ -392,19 +391,14 @@ test('review: a new card stands out and is named in plain view', async ({
   await page.goto('/#/import');
   await page
     .locator('#statement-file-input')
-    .setInputFiles(
-      fileURLToPath(new URL('../fixtures/axis_style.xlsx', import.meta.url)),
-    );
+    .setInputFiles(pdfUpload('axis_style.pdf', axisRows));
   await page.getByRole('button', { name: /^Import \d+ statements?$/ }).click();
 
   // …then a batch with a statement for it and one new card.
   await page.getByRole('link', { name: 'Import', exact: true }).click();
   await page
     .locator('#statement-file-input')
-    .setInputFiles([
-      fileURLToPath(new URL('../fixtures/axis_style.xlsx', import.meta.url)),
-      fixture,
-    ]);
+    .setInputFiles([pdfUpload('axis_style.pdf', axisRows), fixture]);
   const groups = page.locator('.review-group');
   // The new card comes first, marked, with its name field showing.
   await expect(groups.first()).toHaveClass(/is-new/);
@@ -481,20 +475,21 @@ test('a missing month is shown, and an older bill claims only what is known', as
 }) => {
   // The same card's August statement, made from October's by moving its
   // dates back two months; September is never imported.
-  const october = readFileSync(fixture, 'utf8');
-  const august = october
-    .replace('13/10/2025', '13/08/2025')
-    .replace('02/11/2025', '02/09/2025')
-    .replaceAll('/09/2025', '/07/2025');
+  const august = hdfcRows.map((row) =>
+    row.map((cell) =>
+      cell
+        .replace('13/10/2025', '13/08/2025')
+        .replace('02/11/2025', '02/09/2025')
+        .replace('/09/2025', '/07/2025'),
+    ),
+  );
   await page.goto('/#/import');
-  await page.locator('#statement-file-input').setInputFiles([
-    {
-      name: 'hdfc_oct.csv',
-      mimeType: 'text/csv',
-      buffer: Buffer.from(october),
-    },
-    { name: 'hdfc_aug.csv', mimeType: 'text/csv', buffer: Buffer.from(august) },
-  ]);
+  await page
+    .locator('#statement-file-input')
+    .setInputFiles([
+      pdfUpload('hdfc_oct.pdf', hdfcRows),
+      pdfUpload('hdfc_aug.pdf', august),
+    ]);
   await page.getByRole('button', { name: 'Import 2 statements' }).click();
   await page.locator('.card-tile').first().click();
 
@@ -613,7 +608,7 @@ test('review: remove a file, and a missing due day is pointed out', async ({
     .locator('#statement-file-input')
     .setInputFiles([
       fixture,
-      fileURLToPath(new URL('../fixtures/legacy.xls', import.meta.url)),
+      pdfUpload('no_card_number.pdf', noCardNumberRows),
     ]);
   await expect(
     page.getByRole('heading', { name: 'Review and import' }),
@@ -622,15 +617,15 @@ test('review: remove a file, and a missing due day is pointed out', async ({
     page.getByRole('button', { name: 'Import 2 statements' }),
   ).toBeVisible();
 
-  await page.getByRole('button', { name: 'Remove hdfc_style.csv' }).click();
+  await page.getByRole('button', { name: 'Remove hdfc_style.pdf' }).click();
   // Its button goes with the row: focus moves to the other file's Remove.
   await expect(
-    page.getByRole('button', { name: 'Remove legacy.xls' }),
+    page.getByRole('button', { name: 'Remove no_card_number.pdf' }),
   ).toBeFocused();
   const importOne = page.getByRole('button', { name: 'Import 1 statement' });
   await expect(importOne).toBeVisible();
 
-  // legacy.xls prints no due date: pressing Import says so and focuses it.
+  // no_card_number.pdf prints no due date: pressing Import says so and focuses it.
   await importOne.click();
   await expect(page.getByRole('alert')).toContainText('Add the due day');
   const dueDay = page.getByLabel('Due day of the month');
@@ -671,7 +666,7 @@ test('a file dropped outside the drop zone is refused; inside, it highlights', a
   // Outside any drop zone (the dashboard): the browser must not open it.
   const refused = await page.evaluate(() => {
     const data = new DataTransfer();
-    data.items.add(new File(['x'], 'statement.csv'));
+    data.items.add(new File(['x'], 'statement.pdf'));
     const drop = new DragEvent('drop', {
       dataTransfer: data,
       bubbles: true,
@@ -700,13 +695,11 @@ test('which card is this: an unreadable card number asks, and the answer applies
   await page.getByRole('button', { name: 'Import 1 statement' }).click();
   await expect(page.locator('.card-tile')).toHaveCount(1);
 
-  // legacy.xls carries no card number: with a card already here, ask.
+  // no_card_number.pdf carries no card number: with a card already here, ask.
   await page.getByRole('link', { name: 'Import', exact: true }).click();
   await page
     .locator('#statement-file-input')
-    .setInputFiles(
-      fileURLToPath(new URL('../fixtures/legacy.xls', import.meta.url)),
-    );
+    .setInputFiles(pdfUpload('no_card_number.pdf', noCardNumberRows));
   const which = page.getByLabel('Which card is this?');
   await expect(which).toBeVisible();
   await page.getByRole('button', { name: 'Import 1 statement' }).click();
@@ -729,7 +722,7 @@ test('which card is this: an unreadable card number asks, and the answer applies
   await expect(page.locator('.card-tile')).toHaveCount(2);
 });
 
-test("a CSV export adds only what the statement doesn't already hold", async ({
+test("a transaction export adds only what the statement doesn't already hold", async ({
   page,
 }) => {
   await page.goto('/');
@@ -742,21 +735,19 @@ test("a CSV export adds only what the statement doesn't already hold", async ({
   await page.getByRole('button', { name: /^Import \d+ statements?$/ }).click();
   await expect(page.locator('.card-grid')).toBeVisible();
 
-  // The statement's three rows, worded the bank's CSV way with no card
+  // The statement's three rows, worded the bank's export way with no card
   // number, plus one from the next cycle.
-  const csv = [
-    'Date,Description,Amount,Type',
-    '20/09/2025,CAFE MOCHA REF1,1500,Dr',
-    '22/09/2025,PAYMENT THANK YOU,5000,Cr',
-    '25/09/2025,BOOK NOOK REF2,450.50,Dr',
-    '10/11/2025,GROCER REF3,800,Dr',
-  ].join('\n');
+  const exported = [
+    ['Date', 'Description', 'Amount', 'Type'],
+    ['20/09/2025', 'CAFE MOCHA REF1', '1500', 'Dr'],
+    ['22/09/2025', 'PAYMENT THANK YOU', '5000', 'Cr'],
+    ['25/09/2025', 'BOOK NOOK REF2', '450.50', 'Dr'],
+    ['10/11/2025', 'GROCER REF3', '800', 'Dr'],
+  ];
   await page.getByRole('link', { name: 'Import', exact: true }).click();
-  await page.locator('#statement-file-input').setInputFiles({
-    name: 'export.csv',
-    mimeType: 'text/csv',
-    buffer: Buffer.from(csv),
-  });
+  await page
+    .locator('#statement-file-input')
+    .setInputFiles(pdfUpload('export.pdf', exported));
   await page.getByLabel(/Which card/).selectOption({ index: 1 });
   await expect(page.getByText('Already imported').first()).toBeVisible();
   // An export prints no due date: asked once for the card.

@@ -44,8 +44,8 @@ function maskedLast4(
  * Transaction rows are excluded from the scan: a narration can quote some
  * *other* account's number (HDFC autopay lines name the credit card being
  * paid). Metadata never lives in a dated, full-width table row — but it may
- * sit in a narrow row inside the table (ICICI card CSVs embed the card
- * number there), so exclusion is by shape, not by position alone.
+ * sit in a narrow row inside the table (ICICI puts the card number
+ * there), so exclusion is by shape, not by position alone.
  */
 export function accountLast4(
   rows: unknown[][],
@@ -89,10 +89,7 @@ export function accountLast4(
   for (let i = 0; i < end; i++) {
     const row = rows[i];
     if (isTransaction(i, row)) continue;
-    // .map(cleanText) coerces every cell to a cleaned string up front —
-    // needed now that `row` may hold Excel cell values (numbers, not just
-    // CSV strings); maskedLast4 below assumes a real string to call
-    // .replace/.match on.
+    // Cleaned up front: maskedLast4 below assumes a tidy string.
     const cells = row.map(cleanText).filter((c) => c !== '');
     if (cells.length > 0) {
       items.push({ line: cells.join(' ').toLowerCase(), cells });
@@ -117,7 +114,7 @@ export function accountLast4(
       }
     }
   }
-  // 2. a bare card-length masked number (ICICI CSV)
+  // 2. a bare card-length masked number (ICICI)
   for (const { cells } of items) {
     for (const cell of cells) {
       const last4 = maskedLast4(cell, 15);

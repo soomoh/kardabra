@@ -4,12 +4,20 @@
  * and reads statements, PDFs included, with no network at all.
  */
 import { expect, test } from '@playwright/test';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { hdfcRows } from '../fixtures/statements';
+import { pdfUpload } from '../fixtures/textPdf';
 
 test.use({ baseURL: 'http://localhost:4174' });
 
-const fixture = (name: string) =>
-  fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
+/** Read into a buffer: `setInputFiles` can't mix paths and buffers. */
+const lockedFixture = () => ({
+  name: 'pdf_statement_locked.pdf',
+  mimeType: 'application/pdf',
+  buffer: readFileSync(
+    new URL('../fixtures/pdf_statement_locked.pdf', import.meta.url),
+  ),
+});
 
 test('the manifest is linked and its icons exist', async ({ page }) => {
   await page.goto('/');
@@ -44,10 +52,7 @@ test('after one visit, the app opens and imports offline', async ({
   await page.getByRole('link', { name: 'Import', exact: true }).click();
   await page
     .locator('#statement-file-input')
-    .setInputFiles([
-      fixture('hdfc_style.csv'),
-      fixture('pdf_statement_locked.pdf'),
-    ]);
+    .setInputFiles([pdfUpload('hdfc_style.pdf', hdfcRows), lockedFixture()]);
   await page.getByLabel('Name as on your card').fill('Jane Doe');
   await page.getByLabel(/Date of birth/).fill('20/10/1990');
   await page.getByRole('button', { name: 'Unlock' }).click();

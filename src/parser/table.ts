@@ -173,7 +173,7 @@ export function resolveTable(row: unknown[]): Table | 'savings' | null {
   };
 
   // Layout 2 — marker column(s) naming each row Debit or Credit. Covers
-  // "Debit / Credit" (HDFC, Axis), "Dr/Cr", "BillingAmountSign" (ICICI CSV),
+  // "Debit / Credit" (HDFC, Axis), "Dr/Cr", "BillingAmountSign" (ICICI),
   // and (by value) "Type" / "Transaction Type" / "Txn Type".
   const strongCols = header
     .map((h, i) => (isStrongMarkerHeader(h, i === amtCol) ? i : -1))
@@ -235,6 +235,6 @@ export function findTableHeader(rows: unknown[][]): HeaderMatch {
   throw new StatementError(
     'no-table',
     'no transaction table found (no header row with date, description and amount columns)',
-    'Re-download the statement and try again, or confirm this file is a credit card statement export.',
+    'Kardabra couldn’t find a list of transactions in this PDF. If it’s a credit card statement, its layout isn’t supported yet.',
   );
 }
