@@ -39,6 +39,7 @@ node_modules/
 probe-out.json
 # Claude's working reports (local notes, never published)
 docs/reports/
+docs/map/
 
 # Statements are user financial data. Make committing one impossible by accident:
 # ignore every statement-shaped file, then re-allow ONLY the synthetic test
