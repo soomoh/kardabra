@@ -46,6 +46,28 @@ const FIXTURE_PASSWORD = 'JANE2010'; // pragma: allowlist secret
 const jane = { name: 'Jane Doe', dob: { day: 20, month: 10, year: 1990 } };
 
 describe('readStatementFiles', () => {
+  it('reads a PDF where streams are not async-iterable (Safari, iOS)', async () => {
+    // WebKit without ReadableStream async iteration failed in pdf.js's
+    // getTextContent: "undefined is not a function (near '...e of t...')".
+    const proto = ReadableStream.prototype as unknown as Record<
+      symbol,
+      unknown
+    >;
+    const iterate = proto[Symbol.asyncIterator];
+    delete proto[Symbol.asyncIterator];
+    try {
+      const { results } = await readStatementFiles(
+        [file('pdf_statement.pdf')],
+        readPdf,
+      );
+      const [result] = results;
+      if (!('parsed' in result)) throw result.error;
+      expect(result.parsed.transactions).toHaveLength(3);
+    } finally {
+      proto[Symbol.asyncIterator] = iterate;
+    }
+  });
+
   it('parses an unlocked PDF', async () => {
     const { results, locked } = await readStatementFiles(
       [file('pdf_statement.pdf')],

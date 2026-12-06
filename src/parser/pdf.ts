@@ -93,9 +93,8 @@ export async function readPdfText(
     for (let p = 1; p <= doc.numPages; p++) {
       const page = await doc.getPage(p);
       const viewport = page.getViewport({ scale: 1 });
-      const content = await page.getTextContent();
       const items: PdfItem[] = [];
-      for (const raw of content.items) {
+      for (const raw of await textItems(page)) {
         if (!('str' in raw)) continue;
         items.push({
           s: raw.str,
@@ -115,6 +114,25 @@ export async function readPdfText(
     return { pages, unlockedWith };
   } finally {
     await task.destroy();
+  }
+}
+
+type PdfPageProxy = Awaited<
+  ReturnType<Awaited<ReturnType<PdfJs['getDocument']>['promise']>['getPage']>
+>;
+type TextChunk = Awaited<ReturnType<PdfPageProxy['getTextContent']>>;
+
+/** The page's text items. Read from pdf.js's stream with a reader rather
+ * than `getTextContent`, which loops over it with `for await`: Safari and
+ * other WebKit browsers without async-iterable streams fail there with
+ * "undefined is not a function" (every iPhone browser is WebKit). */
+async function textItems(page: PdfPageProxy): Promise<TextChunk['items']> {
+  const reader = page.streamTextContent().getReader();
+  const items: TextChunk['items'] = [];
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return items;
+    items.push(...(value as TextChunk).items);
   }
 }
 

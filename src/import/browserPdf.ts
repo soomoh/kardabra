@@ -3,6 +3,11 @@
  * the bundle's weight), with its worker served from our own build — never a
  * CDN. One worker is shared by every file and password attempt in the page's
  * lifetime instead of one per attempt.
+ *
+ * The legacy build, not the modern one: the modern build calls recent
+ * built-ins (Map.getOrInsertComputed, Math.sumPrecise) without polyfills,
+ * so a phone a year behind fails to read any PDF. The legacy build carries
+ * them, for ~120 KB more in a chunk loaded only on the first PDF.
  */
 
 import { readPdfText, type PdfJs } from '../parser';
@@ -15,8 +20,8 @@ let loading: Promise<{
 
 function load() {
   loading ??= Promise.all([
-    import('pdfjs-dist'),
-    import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+    import('pdfjs-dist/legacy/build/pdf.mjs'),
+    import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
   ]).then(([pdfjs, workerUrl]) => {
     pdfjs.GlobalWorkerOptions.workerSrc = workerUrl.default;
     return { pdfjs, worker: new pdfjs.PDFWorker() };
