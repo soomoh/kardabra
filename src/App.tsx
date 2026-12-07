@@ -7,7 +7,7 @@ import CardDetail from './components/CardDetail';
 import YourDataPage from './components/YourDataPage';
 import InsightsPage from './components/InsightsPage';
 import DemoBar, { DemoImportOff } from './components/DemoBar';
-import { IS_DEMO } from './lib/sites';
+import { IS_DEMO, SITE_URL } from './lib/sites';
 import { parseRoute, routeHash, type View } from './lib/route';
 import { followDataReplacedElsewhere } from './lib/erase';
 import {
@@ -160,7 +160,12 @@ function App() {
     <DataVersionProvider>
       <div className="app">
         <header className="app-header">
-          <span className="app-brand">Kardabra</span>
+          <a
+            className="app-brand"
+            href={IS_DEMO ? SITE_URL : routeHash({ name: 'dashboard' })}
+          >
+            Kardabra
+          </a>
           {nav}
           <ThemeToggle choice={theme} onChange={pickTheme} />
         </header>

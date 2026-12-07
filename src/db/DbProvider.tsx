@@ -39,7 +39,7 @@ export function describeDbError(error: unknown): string {
     return 'Your browser is out of storage space for this site. Free some space or remove old cards, then try again.';
   }
   if (name === 'InvalidStateError' || name === 'SecurityError') {
-    return 'This browser is blocking on-device storage (common in private windows). Open Kardabra in a normal window to use it.';
+    return 'This browser is blocking on-device storage (common in private windows). Open the app in a normal window to use it.';
   }
   const detail = error instanceof Error ? error.message : String(error);
   return `Something went wrong saving your data (${detail}). Reload the page and try again.`;

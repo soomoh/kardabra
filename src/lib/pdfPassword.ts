@@ -190,6 +190,35 @@ export function passwordCandidates(
   return out;
 }
 
+/** Shape what is typed into the date-of-birth field as DD/MM/YYYY: a slash
+ * goes in after the day and the month, so the user types digits only. A
+ * typed separator is accepted (never doubled), and a pasted DDMMYYYY or
+ * DD/MM/YYYY comes out the same way. `deleting` (the text got shorter) keeps
+ * the slash out at the end, or Backspace would put it straight back. At
+ * most ten characters. The result is for display; `parseDob` still judges it. */
+export function formatDobInput(text: string, deleting = false): string {
+  const done: string[] = [];
+  let current = '';
+  for (const ch of text) {
+    if (/\d/.test(ch)) {
+      if (done.length < 2) {
+        current += ch;
+        if (current.length === 2) {
+          done.push(current);
+          current = '';
+        }
+      } else if (current.length < 4) {
+        current += ch;
+      }
+    } else if (/[/.-]/.test(ch) && current !== '' && done.length < 2) {
+      done.push(current);
+      current = '';
+    }
+  }
+  const shown = done.map((part) => `${part}/`).join('') + current;
+  return deleting && current === '' ? shown.replace(/\/$/, '') : shown;
+}
+
 /** Parse a typed date of birth: DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, or
  * DDMMYYYY — a phone's number pad has no separators to type. */
 export function parseDob(text: string): PasswordInputs['dob'] | null {

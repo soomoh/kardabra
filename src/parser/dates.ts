@@ -222,7 +222,8 @@ export function inferDateOrder(values: unknown[]): DateOrder {
  * `order` says how numeric dates read (day-first by default — India).
  * Tries the whole cleaned string first (Axis dates contain spaces:
  * "06 Nov '25"), then just the first token (HDFC appends a time:
- * "20/09/2025 17:06:00"). Throws StatementError(kind: 'unrecognised-date')
+ * "20/09/2025 17:06:00"), then any trailing part, so text before the date is
+ * ignored. Throws StatementError(kind: 'unrecognised-date')
  * if nothing in DATE_FORMATS matches either candidate.
  */
 export function parseDate(value: unknown, order: DateOrder = 'dmy'): string {
@@ -238,7 +239,17 @@ export function parseDate(value: unknown, order: DateOrder = 'dmy'): string {
   // A Set de-duplicates while keeping insertion order (whole string
   // first), so if the first token IS the whole string, it isn't tried
   // twice.
-  const candidates = [...new Set([s, s.split(' ')[0]])];
+  // Then every tail of the tokens: noise before a date ("77% 21/08/2026",
+  // a chart legend's text merged into the cell) is ignored. A tail must
+  // match a whole format, so a non-date cell still fails.
+  const tokens = s.split(' ');
+  const candidates = [
+    ...new Set([
+      s,
+      tokens[0],
+      ...tokens.map((_, i) => tokens.slice(i).join(' ')),
+    ]),
+  ];
   for (const candidate of candidates) {
     for (const format of DATE_FORMATS) {
       const match = candidate.match(format.regex);

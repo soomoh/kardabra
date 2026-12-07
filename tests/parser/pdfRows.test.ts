@@ -259,7 +259,7 @@ describe('text lines under the table', () => {
   it('ignores a legend that starts left of the descriptions (ICICI)', () => {
     expect(
       payees(
-        t('14/04/2026', 50, 580),
+        t('14/01/2026', 50, 580),
         t('SHOP IN', 140, 580),
         t('379.98', 500, 580),
         t('# International Spends', 45, 572),
@@ -270,7 +270,7 @@ describe('text lines under the table', () => {
   it('ignores a card-number line just above the first row (Axis)', () => {
     const rows = [
       t('Card No: 4111XXXXXXXX4242', 45, 590),
-      t('18/08/2025', 50, 580),
+      t('18/01/2026', 50, 580),
       t('SHOP ONE', 140, 580),
       t('216.98', 500, 580),
     ];
@@ -355,7 +355,7 @@ describe('HDFC international rows and summary boxes (no rewards column)', () => 
     const { transactions } = parsePdfText('x.pdf', [
       page(
         ...header,
-        t('29/03/2026 | 10:00', 26, 452),
+        t('29/01/2026 | 10:00', 26, 452),
         t('SHOP ABROAD', 149, 452),
         t('USD 13.24', 413, 452),
         t('C', 529, 452, 4),
@@ -364,7 +364,7 @@ describe('HDFC international rows and summary boxes (no rewards column)', () => 
     ]);
     expect(transactions).toEqual([
       {
-        dateISO: '2026-03-29',
+        dateISO: '2026-01-29',
         payee: 'SHOP ABROAD USD 13.24',
         amount: -1254.11,
       },

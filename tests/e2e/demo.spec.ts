@@ -23,7 +23,7 @@ test('demo: opens on the sample card, resets, and takes no real data', async ({
   ).toBeVisible();
   await expect(bar).toBeVisible();
   await expect(page.locator('.insights-range')).toContainText(
-    'from 4 statements.',
+    'from 6 statements.',
   );
 
   await page.getByRole('link', { name: 'Import', exact: true }).click();
@@ -56,15 +56,28 @@ test('demo: opens on the sample card, resets, and takes no real data', async ({
   await expect(page).toHaveURL(/#\/$/);
   await expect(page.locator('.card-grid')).toBeVisible();
 
-  await expect(
-    bar.getByRole('link', { name: 'Open Kardabra' }),
-  ).toHaveAttribute('href', 'https://my.kardabra.app/');
+  await expect(bar.getByRole('link', { name: 'Open the app' })).toHaveAttribute(
+    'href',
+    'https://my.kardabra.app/',
+  );
+});
+
+test('demo: the wordmark links to the website', async ({ page }) => {
+  await page.goto(`${DEMO}/`);
+  await expect(page.getByRole('link', { name: 'Kardabra' })).toHaveAttribute(
+    'href',
+    'https://kardabra.app/',
+  );
 });
 
 test('the real app has no demo banner, and its empty dashboard links to the demo', async ({
   page,
 }) => {
   await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Kardabra' })).toHaveAttribute(
+    'href',
+    '#/',
+  );
   await expect(
     page.getByRole('link', { name: 'See a demo with made-up data' }),
   ).toHaveAttribute('href', 'https://demo.kardabra.app/');

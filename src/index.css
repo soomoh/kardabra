@@ -113,6 +113,11 @@ html {
   font-size: var(--text-xl);
   font-weight: 750;
   letter-spacing: -0.02em;
+  color: var(--ink);
+  text-decoration: none;
+}
+.app-brand:hover {
+  color: var(--primary);
 }
 /* Nav items are links (routes), drawn as the outlined pill without its
    border. */
@@ -850,6 +855,10 @@ input[type='number']::-webkit-inner-spin-button {
   align-items: center;
   gap: var(--space-xs) var(--space-md);
   color: var(--ink-muted);
+}
+.plan-row-error {
+  flex-basis: 100%;
+  font-size: var(--text-sm);
 }
 .field {
   display: flex;

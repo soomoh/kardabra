@@ -45,6 +45,40 @@ const SECTION_LINES: RegExp[] = [
 // spaces ignored, containing at least one mask (X or *).
 const MASKED_NUMBER = /(?<![\dXx*])(?=[\dXx*]*[Xx*])[\dXx*]{12,19}(?![\dXx*])/;
 
+// Section headings that END the transaction table: later tables whose rows
+// look like transactions (ICICI's "EMI / … LOAN ON CREDIT CARDS" listing has a
+// date, a name and an amount). Matched, like the lines above, against the
+// lowercased text of a DATELESS row, so a dated transaction is never hit.
+// Add a bank's wording as a line.
+const STOP_HEADINGS: RegExp[] = [
+  /\bemi\s*\/.*\bloans?\b/,
+  /\bloans?\s+on\s+(credit\s+)?cards?\b/,
+];
+
+// A row dated more than this many days before the statement date is not in
+// this statement: a cycle is about 31 days, plus slack for a late-posted
+// reversal. (A stray dated table, e.g. an EMI schedule, lands far outside.)
+const MAX_DAYS_BEFORE_STATEMENT = 76;
+// Slack after the statement date, for a statement dated a little before its
+// last postings.
+const MAX_DAYS_AFTER_STATEMENT = 5;
+
+const DAY_MS = 86_400_000;
+const daysBetween = (fromISO: string, toISO: string): number =>
+  (Date.parse(toISO) - Date.parse(fromISO)) / DAY_MS;
+
+function hasDate(cell: unknown, dateOrder: Locale['dateOrder']): boolean {
+  try {
+    parseDate(cell, dateOrder);
+    return true;
+  } catch (error) {
+    if (error instanceof StatementError && error.kind === 'unrecognised-date') {
+      return false;
+    }
+    throw error;
+  }
+}
+
 function lineMatches(patterns: RegExp[], description: string): boolean {
   const lower = description.toLowerCase();
   return patterns.some((pattern) => pattern.test(lower));
@@ -68,7 +102,8 @@ export interface ExtractedTransactions {
  * straight in here, so the scan never runs twice on the same rows. Tests
  * and any other caller that only wants transactions can omit it and let
  * this function do the scan itself. `locale` likewise defaults to what the
- * rows themselves imply.
+ * rows themselves imply. `statementDateISO`, when known, drops (with a
+ * warning) rows dated well outside that statement's own period.
  *
  * Every unusable row is one of three DIFFERENT decisions (skip vs stop):
  *   - noise (blank, decoration, footer text, bookkeeping lines): skipped
@@ -82,6 +117,7 @@ export function extractTransactionsWithWarnings(
   rows: unknown[][],
   found?: HeaderMatch,
   locale?: Locale,
+  statementDateISO?: string,
 ): ExtractedTransactions {
   const match = found ?? findTableHeader(rows);
   const { table, headerAt } = match;
@@ -102,6 +138,15 @@ export function extractTransactionsWithWarnings(
       // are ignorable noise, distinct from a *worded* full-width row
       // ("STATEMENT SUMMARY"), which still ends the table below.
       continue;
+    }
+    // A heading has no date and no amount: a dateless row WITH an amount
+    // ("EMI / … LOAN PROCESSING FEE") is a charge under the previous one.
+    if (
+      lineMatches(STOP_HEADINGS, row.map(cleanText).join(' ')) &&
+      !hasDate(row[table.dateCol], dateOrder) &&
+      !row.some((cell) => isBareAmount(cell, decimal))
+    ) {
+      break; // a later section (EMI listing): the table is over
     }
     if (row.length < table.minWidth) {
       continue; // stray narrow line, e.g. ICICI's embedded card number
@@ -195,6 +240,21 @@ export function extractTransactionsWithWarnings(
     ) {
       canContinue = false;
       continue; // a DATED "OPENING BALANCE ... Cr" is not a +credit
+    }
+    if (statementDateISO !== undefined) {
+      const daysBefore = daysBetween(dateISO, statementDateISO);
+      if (
+        daysBefore > MAX_DAYS_BEFORE_STATEMENT ||
+        daysBefore < -MAX_DAYS_AFTER_STATEMENT
+      ) {
+        warnings.push({
+          kind: 'skipped-row',
+          row: rowIndex,
+          reason: `date ${dateISO} is outside the statement period, on "${description}"`,
+        });
+        canContinue = false;
+        continue;
+      }
     }
     const amount = table.signedAmount(row, decimal);
     if (amount === null) {

@@ -17,6 +17,22 @@ import {
 import { formatDateLabel, isValidDueDay, periodAxisLabel } from '../lib/dates';
 import { XIcon } from './icons';
 
+const REPORT_NAME = 'kardabra-unreadable-statements.txt';
+const REPORT_TITLE = 'Kardabra unreadable statement report';
+// The charset matters: without it a phone's text viewer guesses wrong.
+const REPORT_TYPE = 'text/plain;charset=utf-8';
+
+/** A phone or tablet whose share sheet takes a file (Mail, Messages, Save to
+ * Files). Desktop browsers may offer it too, but a download is what someone
+ * at a keyboard expects, so a coarse pointer is required as well. */
+function canShareReport(): boolean {
+  const probe = new File([''], REPORT_NAME, { type: REPORT_TYPE });
+  return (
+    navigator.canShare?.({ files: [probe] }) === true &&
+    window.matchMedia('(pointer: coarse)').matches
+  );
+}
+
 interface ImportReviewProps {
   outcomes: FileOutcome[];
   inputs: CommitUserInput;
@@ -124,18 +140,31 @@ function ImportReview({
     onCommit();
   }
 
-  function downloadReport() {
-    const blob = new Blob([buildFeedbackReport(feedbackEntries)], {
-      type: 'text/plain',
+  const reportFile = () =>
+    new File([buildFeedbackReport(feedbackEntries)], REPORT_NAME, {
+      type: REPORT_TYPE,
     });
-    const url = URL.createObjectURL(blob);
+  const shareable = canShareReport();
+
+  function downloadReport() {
+    const url = URL.createObjectURL(reportFile());
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'kardabra-unreadable-statements.txt';
+    link.download = REPORT_NAME;
     link.click();
     // Revoked later, as for backups and exports: some browsers start the
     // download after click() returns.
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+
+  async function shareReport() {
+    try {
+      await navigator.share({ files: [reportFile()], title: REPORT_TITLE });
+    } catch (error) {
+      // Closing the share sheet is an answer, not a failure.
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      downloadReport();
+    }
   }
 
   // A due day is asked only once the file's card is known: choosing an
@@ -200,9 +229,19 @@ function ImportReview({
                 <div className="plan-row-main">
                   <div className="plan-row-file">{outcome.fileName}</div>
                   <div className="plan-row-details">
-                    {outcome.kind === 'rejected'
-                      ? outcome.advice
-                      : outcome.message}
+                    {outcome.kind === 'rejected' ? (
+                      outcome.advice
+                    ) : (
+                      <>
+                        <span>
+                          This is a bug in Kardabra, not a problem with your
+                          file.
+                        </span>
+                        <span className="plan-row-error">
+                          Error: {outcome.message}
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
                 <RemoveButton
@@ -230,7 +269,11 @@ function ImportReview({
                 </a>
                 .
               </p>
-              <button onClick={downloadReport}>Download report</button>
+              <button
+                onClick={shareable ? () => void shareReport() : downloadReport}
+              >
+                {shareable ? 'Share report' : 'Download report'}
+              </button>
             </div>
           )}
         </section>

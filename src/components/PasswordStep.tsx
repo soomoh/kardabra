@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { parseDob } from '../lib/pdfPassword';
+import { formatDobInput, parseDob } from '../lib/pdfPassword';
 import {
   BANK_NAMES,
   bankFromFileName,
@@ -125,7 +125,14 @@ function PasswordStep({
             type="text"
             inputMode="numeric"
             value={dobText}
-            onChange={(e) => setDobText(e.target.value)}
+            onChange={(e) =>
+              setDobText(
+                formatDobInput(
+                  e.target.value,
+                  e.target.value.length < dobText.length,
+                ),
+              )
+            }
             // Judged once the field is left, not on the first keystroke.
             onBlur={() => setDobLeft(true)}
             aria-invalid={dobInvalid}

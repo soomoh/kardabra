@@ -751,3 +751,33 @@ test('a transaction download is turned away, not cut into months', async ({
     page.getByRole('button', { name: /^Import \d+ statements?$/ }),
   ).toHaveCount(0);
 });
+
+test('a file Kardabra fails on says it is a Kardabra bug, with the error as detail', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Import', exact: true }).click();
+  // A summary and a table header, but no statement date and no rows: the
+  // plan cannot place it in any month, which is a failed (not rejected) file.
+  await page
+    .locator('#statement-file-input')
+    .setInputFiles(
+      pdfUpload('undatable.pdf', [
+        ['Payment Due Date', '20/11/2026'],
+        ['Total Amount Due', '1,000.00'],
+        [],
+        ['Date', 'Transaction Details', 'Amount', 'Debit/Credit'],
+      ]),
+    );
+  const row = page.locator('.plan-row', { hasText: 'undatable.pdf' });
+  await expect(row).toContainText(
+    'This is a bug in Kardabra, not a problem with your file.',
+  );
+  await expect(row.locator('.plan-row-error')).toContainText(
+    'could not determine the statement period',
+  );
+  // No touch device here, so the report downloads rather than shares.
+  await expect(
+    page.getByRole('button', { name: 'Download report' }),
+  ).toBeVisible();
+});

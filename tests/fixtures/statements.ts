@@ -67,3 +67,37 @@ export const savingsDebitCreditRows: string[][] = [
   ['01/03/26', 'UPI-SAMPLE STORE', '398.00', '0.00', '182901.26'],
   ['03/03/26', 'NEFT CR-SAMPLE EMPLOYER', '0.00', '108400.00', '291301.26'],
 ];
+
+/**
+ * ICICI-style: an EMI listing after the table (its row fits the transaction
+ * columns, dated months before the statement), and a spend-category legend
+ * whose "77%" / "2%" text merged into the date cells of the interest and GST
+ * rows (printed at the same height).
+ */
+export const iciciEmiRows: string[][] = [
+  ['Statement Period', '03/08/2026 - 01/09/2026'],
+  ['Payment Due Date', '20/09/2026'],
+  ['Total Amount due', '5,556.70'],
+  ['Previous Balance', '5,000.00'],
+  ['Payments and Other Credits', '5,000.00'],
+  ['Purchases and Other Charges', '5,556.70'],
+  ['Card Number', '4000 12XX XXXX 9876'],
+  [],
+  ['Date', 'Transaction Details', 'Amount (in `)', 'BillingAmountSign'],
+  [],
+  ['05/08/2026', 'BBPS PAYMENT RECEIVED', '5,000.00', 'CR'],
+  ['09/08/2026', 'CAFE ONE MUMBAI', '1,200.00', ''],
+  ['14/08/2026', 'STORE TWO PUNE', '2,450.50', ''],
+  ['21/08/2026', 'EMI PRINCIPAL SAMPLE MERCHANT', '1,800.00', ''],
+  ['77% 21/08/2026', 'EMI INTEREST SAMPLE MERCHANT', '90.00', ''],
+  ['2% 21/08/2026', 'IGST-RATE 18%', '16.20', ''],
+  ['EMI / PERSONAL LOAN ON CREDIT CARDS'],
+  ['Transaction Date', 'Ending Date', 'No. of instalments', 'Amount'],
+  [
+    '21/10/2025',
+    '20/09/2026',
+    '12',
+    'SAMPLE MERCHANT EMI 21,600.00',
+    '1,800.00',
+  ],
+];

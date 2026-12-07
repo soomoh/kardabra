@@ -37,3 +37,15 @@ describe('parseDate', () => {
     expect((caught as StatementError).kind).toBe('unrecognised-date');
   });
 });
+
+describe('parseDate — text before a date is ignored', () => {
+  it('skips leading noise, not just a percentage', () => {
+    expect(parseDate('77% 21/08/2026')).toBe('2026-08-21');
+    expect(parseDate("Others 06 Nov '25")).toBe('2025-11-06');
+  });
+
+  it('still rejects a cell with no date in it', () => {
+    expect(() => parseDate('77% 21/08')).toThrow();
+    expect(() => parseDate('Others 77%')).toThrow();
+  });
+});

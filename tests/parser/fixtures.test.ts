@@ -9,9 +9,11 @@
  */
 import { describe, it, expect } from 'vitest';
 import { parseRows, StatementError } from '../../src/parser';
+import { reconcile } from '../../src/lib/reconcile';
 import {
   axisRows,
   hdfcRows,
+  iciciEmiRows,
   incellRows,
   noCardNumberRows,
   savingsDebitCreditRows,
@@ -116,5 +118,39 @@ describe('bank-account layouts are rejected, not parsed as a card', () => {
       expect(error).toBeInstanceOf(StatementError);
       expect((error as StatementError).kind).toBe('savings-statement');
     }
+  });
+});
+
+describe('ICICI style — EMI listing after the table, legend text in date cells', () => {
+  it('reads every row, stops at the EMI section, and reconciles', () => {
+    const parsed = parseRows('icici-emi.pdf', iciciEmiRows);
+    expect(parsed.warnings).toEqual([]);
+    expect(parsed.summary).toEqual({
+      statementDateISO: '2026-09-01',
+      paymentDueDateISO: '2026-09-20',
+      totalDue: 5556.7,
+      openingBalance: 5000,
+      paymentsTotal: 5000,
+      purchasesTotal: 5556.7,
+    });
+    expect(parsed.transactions).toEqual([
+      { dateISO: '2026-08-05', payee: 'BBPS PAYMENT RECEIVED', amount: 5000 },
+      { dateISO: '2026-08-09', payee: 'CAFE ONE MUMBAI', amount: -1200 },
+      { dateISO: '2026-08-14', payee: 'STORE TWO PUNE', amount: -2450.5 },
+      {
+        dateISO: '2026-08-21',
+        payee: 'EMI PRINCIPAL SAMPLE MERCHANT',
+        amount: -1800,
+      },
+      {
+        dateISO: '2026-08-21',
+        payee: 'EMI INTEREST SAMPLE MERCHANT',
+        amount: -90,
+      },
+      { dateISO: '2026-08-21', payee: 'IGST-RATE 18%', amount: -16.2 },
+    ]);
+    expect(reconcile(parsed.summary, parsed.transactions)).toEqual({
+      status: 'ok',
+    });
   });
 });

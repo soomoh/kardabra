@@ -16,6 +16,7 @@ import { createInterface } from 'node:readline';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { applyKeys } from './typedKeys.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'inbox', 'synthetic');
@@ -58,18 +59,15 @@ function ask(prompt, { hidden = false } = {}) {
     stdin.resume();
     let value = '';
     const onData = (buf) => {
-      for (const ch of buf.toString('utf8')) {
-        if (ch === '\r' || ch === '\n') {
-          stdin.setRawMode(false);
-          stdin.pause();
-          stdin.off('data', onData);
-          stdout.write('\n');
-          done(value);
-          return;
-        }
-        if (ch === '\u0003') process.exit(130); // Ctrl-C
-        if (ch === '\u007f') value = value.slice(0, -1);
-        else value += ch;
+      const keys = applyKeys(value, buf.toString('utf8'));
+      if (keys.interrupted) process.exit(130); // Ctrl-C
+      value = keys.value;
+      if (keys.done) {
+        stdin.setRawMode(false);
+        stdin.pause();
+        stdin.off('data', onData);
+        stdout.write('\n');
+        done(value);
       }
     };
     stdin.on('data', onData);

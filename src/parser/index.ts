@@ -50,6 +50,7 @@ export function parseRows(
     rows,
     found,
     locale,
+    summary.statementDateISO,
   );
   const last4 = accountLast4(rows, locale.dateOrder);
   const currency = inferCurrency(rows, found);

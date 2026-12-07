@@ -1,5 +1,5 @@
 /**
- * Sample data for the demo site (lib/sites.ts): four months of one
+ * Sample data for the demo site (lib/sites.ts): six months of one
  * fabricated card, so a visitor can see every screen (dashboard, card page,
  * Insights) before trusting the app with a real statement. The statements are
  * generated as rows and go through the real row reader and import, so the
@@ -38,12 +38,34 @@ type Line = [day: number, payee: string, amount: number, side: 'Dr' | 'Cr'];
 /** Shaped to fill every Insights section: a subscription with a price rise
  * and one starting within the data, fees with GST, interest, forex markup,
  * a refund, a high balance against the limit, and a doubled charge. The
- * last bill is part-paid, which is what brings the late fee and interest. */
+ * last bill is part-paid, which is what brings the late fee and interest.
+ * Monthly spend stays within about 0.6-1.4x of the average so every month
+ * reads on the trends chart; the small credit limit is what makes the
+ * newest balance high against it. */
 const MONTHS: { totalDue: number; lines: Line[] }[] = [
+  {
+    totalDue: 5749,
+    lines: [
+      [2, 'PAYMENT RECEIVED THANK YOU', 4800, 'Cr'],
+      [5, 'NETFLIX.COM', 499, 'Dr'],
+      [9, 'SWIGGY BANGALORE', 1350, 'Dr'],
+      [19, 'AMAZON RETAIL BLR', 3900, 'Dr'],
+    ],
+  },
+  {
+    totalDue: 6199,
+    lines: [
+      [2, 'PAYMENT RECEIVED THANK YOU', 5749, 'Cr'],
+      [5, 'NETFLIX.COM', 499, 'Dr'],
+      [10, 'SWIGGY BANGALORE', 1600, 'Dr'],
+      [18, 'AMAZON RETAIL BLR', 3000, 'Dr'],
+      [24, 'WWWBIGBASKETCOM', 1100, 'Dr'],
+    ],
+  },
   {
     totalDue: 6449,
     lines: [
-      [2, 'PAYMENT RECEIVED THANK YOU', 5200, 'Cr'],
+      [2, 'PAYMENT RECEIVED THANK YOU', 6199, 'Cr'],
       [5, 'NETFLIX.COM', 499, 'Dr'],
       [8, 'SWIGGY BANGALORE', 1450, 'Dr'],
       [19, 'AMAZON RETAIL BLR', 4500, 'Dr'],
@@ -75,18 +97,18 @@ const MONTHS: { totalDue: number; lines: Line[] }[] = [
     ],
   },
   {
-    totalDue: 72641.25,
+    totalDue: 8376.34,
     lines: [
       [2, 'PAYMENT RECEIVED THANK YOU', 4000, 'Cr'],
       [5, 'NETFLIX.COM', 649, 'Dr'],
       [7, 'SPOTIFY INDIA', 119, 'Dr'],
-      [9, 'CROMA ELECTRONICS MUMBAI', 65000, 'Dr'],
+      [9, 'CROMA ELECTRONICS MUMBAI', 1500, 'Dr'],
       [12, 'COOL COFFEE BANGALORE', 320, 'Dr'],
       [12, 'COOL COFFEE BANGALORE', 320, 'Dr'],
       [15, 'SWIGGY BANGALORE', 1720, 'Dr'],
-      [17, 'HOTEL LISBOA PT', 3800, 'Dr'],
-      [17, 'CONSOLIDATED FCY MARKUP FEE', 133, 'Dr'],
-      [17, 'GST ON FOREX MARKUP', 23.94, 'Dr'],
+      [17, 'HOTEL LISBOA PT', 1800, 'Dr'],
+      [17, 'CONSOLIDATED FCY MARKUP FEE', 63, 'Dr'],
+      [17, 'GST ON FOREX MARKUP', 11.34, 'Dr'],
       [20, 'LATE PAYMENT FEE', 700, 'Dr'],
       [20, 'IGST ON LATE FEE', 126, 'Dr'],
       [27, 'FINANCE CHARGES', 450, 'Dr'],
@@ -130,7 +152,7 @@ export function sampleStatementFiles(
       ['Payment Due Date', slashDate(addDaysISO(statementDate, 20))],
       ['Total Amount Due', money(totalDue)],
       ['Minimum Amount Due', money(Math.round(totalDue * 5) / 100)],
-      ['Credit Limit', '2,00,000.00'],
+      ['Credit Limit', '25,000.00'],
       [],
       ['Date', 'Transaction Details', 'Amount', 'Debit/Credit'],
       ...lines.map(([day, payee, amount, side]) => [

@@ -57,7 +57,7 @@ function DemoBar({ navigate }: { navigate: (view: View) => void }) {
         <button onClick={() => void reset().catch(reportError)}>
           Reset demo
         </button>
-        <a href={APP_URL}>Open Kardabra</a>
+        <a href={APP_URL}>Open the app</a>
       </div>
     </div>
   );
@@ -75,7 +75,7 @@ export function DemoImportOff() {
         device and you can back them up.
       </p>
       <div className="demo-actions">
-        <a href={APP_URL}>Open Kardabra</a>
+        <a href={APP_URL}>Open the app</a>
       </div>
     </div>
   );

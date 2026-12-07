@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseDob, passwordCandidates } from '../../src/lib/pdfPassword';
+import {
+  formatDobInput,
+  parseDob,
+  passwordCandidates,
+} from '../../src/lib/pdfPassword';
 import { bankFromFileName } from '../../src/lib/bankDetect';
 
 // Fabricated cardholder.
@@ -95,5 +99,52 @@ describe('bankFromFileName', () => {
     ['South Indian Bank.pdf', null],
   ] as const)('%s → %s', (name, bank) => {
     expect(bankFromFileName(name)).toBe(bank);
+  });
+});
+
+describe('formatDobInput', () => {
+  // Typing is one character at a time, each result fed back in.
+  const typed = (keys: string) =>
+    [...keys].reduce((text, key) => formatDobInput(text + key), '');
+
+  it.each([
+    ['2', '2'],
+    ['20', '20/'],
+    ['201', '20/1'],
+    ['2010', '20/10/'],
+    ['20101990', '20/10/1990'],
+    ['201019901234', '20/10/1990'],
+  ])('digits only: %s → %s', (keys, shown) => {
+    expect(typed(keys)).toBe(shown);
+  });
+
+  it('accepts typed slashes without doubling them', () => {
+    expect(typed('20/10/1990')).toBe('20/10/1990');
+    expect(typed('2/1/1990')).toBe('2/1/1990');
+    expect(typed('20//10')).toBe('20/10/');
+    expect(typed('/')).toBe('');
+  });
+
+  it('formats a paste of DDMMYYYY or DD/MM/YYYY', () => {
+    expect(formatDobInput('20101990')).toBe('20/10/1990');
+    expect(formatDobInput('20/10/1990')).toBe('20/10/1990');
+    expect(formatDobInput('20-10-1990')).toBe('20/10/1990');
+  });
+
+  it('lets Backspace past an automatic slash', () => {
+    // "20/1" → delete the 1 → the browser leaves "20/".
+    expect(formatDobInput('20/', true)).toBe('20');
+    expect(formatDobInput('20/10/', true)).toBe('20/10');
+    expect(formatDobInput('20', true)).toBe('20');
+    // Deleting a digit mid-number keeps the rest.
+    expect(formatDobInput('20/1', true)).toBe('20/1');
+  });
+
+  it('gives something parseDob accepts once complete', () => {
+    expect(parseDob(typed('20101990'))).toEqual({
+      day: 20,
+      month: 10,
+      year: 1990,
+    });
   });
 });

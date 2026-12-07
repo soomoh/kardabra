@@ -24,13 +24,27 @@ describe('sampleStatementFiles', () => {
     // [today, statement dates oldest first, newest due date]
     [
       '2026-11-24',
-      ['2026-08-14', '2026-09-14', '2026-10-14', '2026-11-14'],
+      [
+        '2026-06-14',
+        '2026-07-14',
+        '2026-08-14',
+        '2026-09-14',
+        '2026-10-14',
+        '2026-11-14',
+      ],
       '2026-12-04',
     ],
     // today − 10 days lands on the 29th: capped to the 28th, across a year end.
     [
       '2026-01-08',
-      ['2025-09-28', '2025-10-28', '2025-11-28', '2025-12-28'],
+      [
+        '2025-07-28',
+        '2025-08-28',
+        '2025-09-28',
+        '2025-10-28',
+        '2025-11-28',
+        '2025-12-28',
+      ],
       '2026-01-17',
     ],
   ])('dates the statements back from %s', (today, statementDates, due) => {
@@ -39,7 +53,7 @@ describe('sampleStatementFiles', () => {
     expect(files.map((f) => f.rows[0])).toEqual(
       statementDates.map((d) => ['Statement Date', slash(d)]),
     );
-    expect(files[3].rows[1]).toEqual(['Payment Due Date', slash(due)]);
+    expect(files[5].rows[1]).toEqual(['Payment Due Date', slash(due)]);
   });
 });
 
@@ -54,7 +68,7 @@ describe('sample data in the database', () => {
     });
   });
 
-  it('imports four statements onto one card named Sample card', async () => {
+  it('imports six statements onto one card named Sample card', async () => {
     const db = await openKardabraDb();
     await loadSampleData(db, today);
 
@@ -69,10 +83,26 @@ describe('sample data in the database', () => {
       ['2026-10', 8],
       ['2026-09', 7],
       ['2026-08', 4],
+      ['2026-07', 5],
+      ['2026-06', 4],
     ]);
     const cycles = await getCyclesForCard(db, cards[0].id);
     expect(cycles.at(-1)?.dueDateISO).toBe('2026-12-04');
     expect(await getSampleCardId(db)).toBe(cards[0].id);
+    db.close();
+  });
+
+  it('spends about the same each month, so every month reads on the chart', async () => {
+    const db = await openKardabraDb();
+    await loadSampleData(db, today);
+    const [card] = await getAllCards(db);
+    const spends = (await getCyclesForCard(db, card.id)).map((c) => c.spend!);
+    expect(spends).toHaveLength(6);
+    const average = spends.reduce((a, b) => a + b, 0) / spends.length;
+    for (const spend of spends) {
+      expect(spend / average).toBeGreaterThan(0.6);
+      expect(spend / average).toBeLessThan(1.4);
+    }
     db.close();
   });
 
@@ -120,7 +150,7 @@ describe('sample data in the database', () => {
     expect(cards.length).toBe(1);
     const cycles = await getCyclesForCard(db, cards[0].id);
     expect(cycles.at(-1)?.dueDateISO).toBe('2026-12-04');
-    expect(await db.count('statements')).toBe(4);
+    expect(await db.count('statements')).toBe(6);
     db.close();
   });
 
@@ -146,7 +176,7 @@ describe('sample data in the database', () => {
       'My card',
       'Sample card',
     ]);
-    expect(await db.count('statements')).toBe(4);
+    expect(await db.count('statements')).toBe(6);
     db.close();
   });
 
