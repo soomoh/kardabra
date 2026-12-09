@@ -31,6 +31,7 @@ import { autoFeeLabel, classifyCharge } from '../lib/charges';
 import { cycleDueDateISO, isValidDueDay, todayISO } from '../lib/dates';
 import { netSpend, identifyPaymentIndices } from '../lib/spend';
 import { cardIdKey, statementFingerprint, transactionIds } from '../lib/txnId';
+import { nextCardColour } from '../lib/cardColour';
 import {
   cardInputKey,
   maxTransactionDateISO,
@@ -247,6 +248,7 @@ export async function commitImport(
       currency,
       pdfPasswordPattern: userInput.passwordPatterns?.get(fileName),
       createdAt: new Date().toISOString(),
+      colour: nextCardColour(await db.getAll('cards')),
     });
     await putCard(db, card);
     result.cardsCreated++;

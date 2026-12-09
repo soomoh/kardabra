@@ -9,6 +9,7 @@ import { actionableCycle } from '../lib/cycles';
 import { cycleDueDateISO, isValidDueDay } from '../lib/dates';
 import { cardIdKey, statementFingerprint, transactionIds } from '../lib/txnId';
 import { walkCardPayments, type PaymentMark } from '../lib/spend';
+import { withColours } from '../lib/cardColour';
 import type {
   KardabraSchema,
   CardRecord,
@@ -16,11 +17,12 @@ import type {
   TransactionRecord,
   CycleRecord,
   PdfPasswordRecord,
+  MerchantNameRecord,
   StoredData,
 } from './schema';
 
 const DB_NAME = 'kardabra';
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 
 /** Run `work` inside `tx`, then wait for the transaction to commit, and
  * return what `work` returned. If `work` fails, the transaction is aborted
@@ -147,6 +149,13 @@ export function openKardabraDb(
       }
       if (oldVersion < 4) {
         db.createObjectStore('merchantNames', { keyPath: 'key' });
+      }
+      if (oldVersion < 5) {
+        // One colour per card, oldest first (lib/cardColour.ts).
+        const cards = tx.objectStore('cards');
+        for (const card of withColours(await cards.getAll())) {
+          await cards.put(card);
+        }
       }
     },
     blocked() {
@@ -556,6 +565,13 @@ export async function clearPdfPasswords(
 
 /** Names merchants: every group key in `keys` gets `name` (renaming a row
  * that merged several groups renames each, so each can be undone alone). */
+/** The user's merchant renames (lib/merchantGroups.ts). */
+export async function getMerchantNames(
+  db: IDBPDatabase<KardabraSchema>,
+): Promise<MerchantNameRecord[]> {
+  return db.getAll('merchantNames');
+}
+
 export async function putMerchantNames(
   db: IDBPDatabase<KardabraSchema>,
   keys: readonly string[],
@@ -653,7 +669,9 @@ export async function replaceStoredData(
     const writes: (() => Promise<unknown>)[] = [
       ...BACKED_UP.map((name) => () => tx.objectStore(name).clear()),
       ...orphaned.map((cardId) => () => passwords.delete(cardId)),
-      ...data.cards.map((c) => () => tx.objectStore('cards').put(c)),
+      ...withColours(data.cards).map(
+        (c) => () => tx.objectStore('cards').put(c),
+      ),
       ...data.statements.map((s) => () => tx.objectStore('statements').put(s)),
       ...data.transactions.map(
         (t) => () => tx.objectStore('transactions').put(t),

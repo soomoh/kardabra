@@ -39,6 +39,10 @@ export interface CardRecord {
    * the pattern's name: never a password, name or date of birth. An optional
    * value field, so no DB_VERSION bump (same reasoning as feeLabel). */
   pdfPasswordPattern?: string;
+  /** Index into the brand's card colours (lib/cardColour.ts). Set on every
+   * card from DB v5 on; optional for the type only because older backups
+   * carry none (restore assigns it). */
+  colour?: number;
 }
 
 /** One imported statement file's metadata, one row per (card, period).

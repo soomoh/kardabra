@@ -81,6 +81,18 @@ describe('backup → restore', () => {
     expect(sorted(await getStoredData(db))).toEqual(sorted(sampleData()));
   });
 
+  it('colours the cards of a backup made before cards had colours', async () => {
+    const old = sampleData();
+    for (const card of old.cards) delete card.colour;
+    await replaceStoredData(db, old);
+    const cards = (await getStoredData(db)).cards;
+    // Oldest first: card-a was made a day before card-b.
+    expect(cards.map((c) => [c.id, c.colour]).sort()).toEqual([
+      ['card-a', 0],
+      ['card-b', 1],
+    ]);
+  });
+
   it('never carries saved PDF passwords, keys or settings', async () => {
     await replaceStoredData(db, sampleData());
     await putPdfPassword(db, password('card-a'));

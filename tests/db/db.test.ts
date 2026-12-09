@@ -183,6 +183,44 @@ describe('openKardabraDb', () => {
     expect(await getAllPdfPasswords(db)).toEqual([]);
     // And v4's merchant names.
     expect(await db.getAll('merchantNames')).toEqual([]);
+    // And v5's card colour: the only card is the oldest, so the first.
+    expect((await getAllCards(db))[0].colour).toBe(0);
+    db.close();
+  });
+
+  it('upgrading to v5 colours stored cards oldest first and keeps the rest of each card', async () => {
+    const v4 = await openDB('kardabra', 4, {
+      upgrade(raw) {
+        raw
+          .createObjectStore('cards', { keyPath: 'id' })
+          .createIndex('by-last4', 'last4');
+        raw.createObjectStore('statements', { keyPath: 'id' });
+        raw.createObjectStore('transactions', { autoIncrement: true });
+        raw.createObjectStore('cycles', { keyPath: ['cardId', 'period'] });
+        raw.createObjectStore('settings', { keyPath: 'key' });
+        raw.createObjectStore('pdfPasswords', { keyPath: 'cardId' });
+        raw.createObjectStore('keys', { keyPath: 'name' });
+        raw.createObjectStore('merchantNames', { keyPath: 'key' });
+      },
+    });
+    const made = (id: string, day: string) => ({
+      id,
+      last4: null,
+      nickname: id,
+      dueDay: 5,
+      createdAt: `2026-0${day}-01T00:00:00.000Z`,
+    });
+    // Stored out of age order: colours follow age, not key order.
+    for (const card of [made('a', '3'), made('b', '1'), made('c', '2')]) {
+      await v4.put('cards', card);
+    }
+    v4.close();
+
+    const db = await openKardabraDb();
+    const byId = new Map((await getAllCards(db)).map((c) => [c.id, c]));
+    expect(byId.get('b')).toMatchObject({ colour: 0, dueDay: 5 });
+    expect(byId.get('c')?.colour).toBe(1);
+    expect(byId.get('a')?.colour).toBe(2);
     db.close();
   });
 

@@ -11,6 +11,7 @@ export function sampleData(): StoredData {
         nickname: 'Travel card',
         dueDay: 18,
         createdAt: '2026-09-01T10:00:00.000Z',
+        colour: 0,
         feeLabel: { type: 'AMOUNT', amount: 2500 },
         currency: 'INR',
         pdfPasswordPattern: 'name4U+ddmm',
@@ -20,6 +21,7 @@ export function sampleData(): StoredData {
         last4: null,
         nickname: 'Grocery card',
         createdAt: '2026-09-02T10:00:00.000Z',
+        colour: 1,
       },
     ],
     statements: [

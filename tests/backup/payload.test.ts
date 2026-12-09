@@ -133,6 +133,13 @@ describe('parseBackupPayload', () => {
       'Card 1 has a due day that isn’t a whole number',
     ],
     [
+      'colour 4',
+      (p) => {
+        p.cards[0].colour = 4;
+      },
+      'Card 1 has a colour that isn’t 0 to 3',
+    ],
+    [
       'unknown fee kind',
       (p) => {
         (p.cards[0].feeLabel as { type: string }).type = 'FREE';

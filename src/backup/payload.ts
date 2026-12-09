@@ -14,6 +14,7 @@ import type {
   StatementRecord,
   TransactionRecord,
 } from '../db/schema';
+import { CARD_COLOURS } from '../lib/cardColour';
 
 export interface BackupData {
   createdAt: string;
@@ -214,7 +215,16 @@ function parseCard(value: unknown, n: number): CardRecord {
       'pdfPasswordPattern',
       'password pattern',
     ),
+    colour: optionalColour(r),
   });
+}
+
+/** A card's colour index (lib/cardColour.ts); absent in older backups. */
+function optionalColour(r: Reader): number | undefined {
+  if (!r.present('colour')) return undefined;
+  const colour = r.count('colour', 'a colour');
+  if (colour >= CARD_COLOURS) throw r.problem('a colour that isn’t 0 to 3');
+  return colour;
 }
 
 function parseStatement(value: unknown, n: number): StatementRecord {
