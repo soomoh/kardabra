@@ -45,10 +45,10 @@ test('insights answer from the statements, over the chosen months', async ({
   await expect(amazonLines.getByRole('row')).toHaveCount(5); // header + 4
   await expect(amazonLines).toContainText('+₹200.00');
 
-  const subs = page.getByRole('table', { name: 'Subscriptions' });
-  await expect(subs.getByRole('row', { name: /Netflix/ })).toContainText(
-    'Up from ₹499.00',
-  );
+  const subs = page.getByRole('list', { name: 'Subscriptions' });
+  await expect(
+    subs.getByRole('listitem').filter({ hasText: 'Netflix' }),
+  ).toContainText('Up from ₹499.00');
   await expect(page.getByText('a month goes to 2 monthly')).toBeVisible();
 
   // Two spellings of one shop's web address are one merchant.

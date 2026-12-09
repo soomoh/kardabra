@@ -169,6 +169,9 @@ export interface WhereItWent {
   largest: LabelledTxn[]; // largest purchases first
   /** Net purchases across every merchant (the base of the shares). */
   total: number;
+  /** Net purchases per card, largest first; cards that netted nothing
+   * (or more back than spent) are left out of the split. */
+  byCard: { cardId: string; net: number }[];
 }
 
 /** Top merchants net of their refunds, and the largest single purchases.
@@ -194,6 +197,7 @@ export function whereItWent(
   }
   const byMerchant = new Map<string, MerchantTotal>();
   const purchases: LabelledTxn[] = [];
+  const perCard = new Map<string, number>();
   let total = 0;
   for (const txn of txns) {
     if (txn.kind !== 'purchase' && txn.kind !== 'refund') continue;
@@ -210,6 +214,7 @@ export function whereItWent(
     entry.net -= txn.amount;
     entry.lines.push(txn);
     total -= txn.amount;
+    perCard.set(txn.cardId, (perCard.get(txn.cardId) ?? 0) - txn.amount);
     if (txn.kind === 'purchase') {
       entry.purchases += 1;
       // A purchase line names the merchant better than a refund line does.
@@ -230,7 +235,11 @@ export function whereItWent(
   const largest = purchases
     .sort((a, b) => a.amount - b.amount || b.dateISO.localeCompare(a.dateISO))
     .slice(0, limits.largest);
-  return { merchants, largest, total: paise(total) };
+  const byCard = [...perCard]
+    .map(([cardId, net]) => ({ cardId, net: paise(net) }))
+    .filter((c) => c.net > 0)
+    .sort((a, b) => b.net - a.net);
+  return { merchants, largest, total: paise(total), byCard };
 }
 
 // ── Subscriptions ──────────────────────────────────────────────────────

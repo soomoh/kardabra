@@ -26,6 +26,11 @@ import { formatDateLabel, formatPeriodLabel, nextPeriod } from '../lib/dates';
 import { plural } from '../lib/plural';
 import { routeHash, type View } from '../lib/route';
 import { useDocumentTitle } from './useDocumentTitle';
+import { BackIcon } from './icons';
+import Money from './Money';
+import CardSwatch from './CardSwatch';
+import { CardShare, CreditRing } from './InsightsMarks';
+import { cardColourVar } from '../lib/cardColour';
 import { useReturnFocus } from './useReturnFocus';
 
 interface InsightsPageProps {
@@ -115,18 +120,24 @@ function InsightsPage({ cardId, navigate }: InsightsPageProps) {
 
   if (data.cards.length === 0) {
     return (
-      <div className="empty-state">
-        <h1>Insights</h1>
-        <p>
-          Import your statements to see where your money goes, what repeats
-          every month, and what your cards cost you.
-        </p>
-        <button
-          className="primary"
-          onClick={() => navigate({ name: 'import' })}
-        >
-          Import statements
-        </button>
+      <div className="page">
+        <header className="page-field" data-tone="accent">
+          <div className="field-body">
+            <h1>Insights</h1>
+            <p className="lede">
+              Import your statements to see where your money goes, what repeats
+              every month, and what your cards cost you.
+            </p>
+            <div className="empty-actions">
+              <button
+                className="primary"
+                onClick={() => navigate({ name: 'import' })}
+              >
+                Import statements
+              </button>
+            </div>
+          </div>
+        </header>
       </div>
     );
   }
@@ -138,11 +149,19 @@ function InsightsPage({ cardId, navigate }: InsightsPageProps) {
     cardId === undefined ? undefined : cards.find((c) => c.id === cardId);
   const cardName = (id: string) =>
     cards.find((c) => c.id === id)?.nickname ?? 'Removed card';
+  const colourOf = (id: string) =>
+    cardColourVar(cards.find((c) => c.id === id) ?? {});
+  const cardLabel = (id: string) => (
+    <span className="cardname">
+      <CardSwatch card={cards.find((c) => c.id === id) ?? {}} />
+      {cardName(id)}
+    </span>
+  );
   const showCard = cardId === undefined && cards.length > 1;
 
   const controls = (
     <div className="insights-controls">
-      <div className="field">
+      <div className="field-select">
         <label htmlFor="insights-card">Card</label>
         <select
           id="insights-card"
@@ -164,7 +183,7 @@ function InsightsPage({ cardId, navigate }: InsightsPageProps) {
         </select>
       </div>
       <fieldset className="segmented">
-        <legend>Months</legend>
+        <legend className="visually-hidden">Months</legend>
         <div className="segmented-options">
           {RANGE_CHOICES.map((choice) => (
             <label key={choice}>
@@ -186,39 +205,49 @@ function InsightsPage({ cardId, navigate }: InsightsPageProps) {
 
   if (cardId !== undefined && card === undefined) {
     return (
-      <div className="insights-page">
-        <h1>Insights</h1>
-        <p>
-          This card isn’t on this device any more.{' '}
-          <a href={routeHash({ name: 'insights' })}>See all cards</a>
-        </p>
+      <div className="page insights-page">
+        <header className="page-field" data-tone="accent">
+          <div className="field-body">
+            <h1>Insights</h1>
+            <p className="lede">
+              This card isn’t on this device any more.{' '}
+              <a href={routeHash({ name: 'insights' })}>See all cards</a>
+            </p>
+          </div>
+        </header>
       </div>
     );
   }
 
   return (
-    <div className="insights-page">
-      {card !== undefined && (
-        <a
-          className="back-link"
-          href={routeHash({ name: 'card', cardId: card.id })}
-        >
-          <span aria-hidden="true">&larr;</span> Back to {card.nickname}
-        </a>
-      )}
-      <h1>Insights</h1>
-      {controls}
-      {/* Mounted whatever is shown, so a change is always announced. */}
-      <p className="muted insights-range" aria-live="polite">
-        {insights === null ? '' : rangeLine(insights)}
-      </p>
+    <div className="page insights-page">
+      <header className="page-field" data-tone="accent">
+        <div className="field-body">
+          {card !== undefined && (
+            <a
+              className="back-link"
+              href={routeHash({ name: 'card', cardId: card.id })}
+            >
+              <BackIcon /> Back to {card.nickname}
+            </a>
+          )}
+          <h1>Insights</h1>
+          {controls}
+          {/* Mounted whatever is shown, so a change is always announced. */}
+          <p className="lede insights-range" aria-live="polite">
+            {insights === null ? '' : rangeLine(insights)}
+          </p>
+        </div>
+      </header>
       <p ref={status} role="status" className="visually-hidden" />
       {insights === null ? (
-        <p className="muted">No statements for this card yet.</p>
+        <p className="panel muted">No statements for this card yet.</p>
       ) : (
         <InsightSections
           insights={insights}
           cardName={showCard ? cardName : null}
+          cardLabel={showCard ? cardLabel : null}
+          colourOf={colourOf}
           singleCard={card !== undefined || cards.length === 1}
           onRenamed={onRenamed}
         />
@@ -239,12 +268,17 @@ function rangeLine(insights: Insights): string {
 function InsightSections({
   insights,
   cardName,
+  cardLabel,
+  colourOf,
   singleCard,
   onRenamed,
 }: {
   insights: Insights;
   /** Names a card in each row, when the page shows several. */
   cardName: ((id: string) => string) | null;
+  /** The same, with the card's colour beside its name. */
+  cardLabel: ((id: string) => ReactNode) | null;
+  colourOf: (id: string) => string;
   singleCard: boolean;
   onRenamed: (groups: string[], message: string) => void;
 }) {
@@ -268,7 +302,7 @@ function InsightSections({
 
   return (
     <>
-      <section aria-labelledby="spend-heading">
+      <section className="panel" aria-labelledby="spend-heading">
         <h2 id="spend-heading" tabIndex={-1}>
           Spend breakdown
         </h2>
@@ -276,210 +310,202 @@ function InsightSections({
           <p className="muted">No purchases in these months.</p>
         ) : (
           <>
-            <p className="insights-lead">
-              <span className="amount">
-                {formatINR(Math.max(0, where.total))}
-              </span>{' '}
-              spent, after refunds.
+            <p className="big-figure">
+              <Money amount={Math.max(0, where.total)} className="fig-amt" />{' '}
+              <span>spent, after refunds.</span>
             </p>
-            {where.merchants.length > 0 && (
-              <>
-                <h3 id="merchants-heading" tabIndex={-1}>
-                  Top merchants
-                </h3>
-                <div
-                  className="cost-list"
-                  role="group"
-                  aria-labelledby="merchants-heading"
-                >
-                  {where.merchants.map((m) => (
-                    <MerchantRow
-                      key={m.key}
-                      merchant={m}
-                      share={m.net / where.merchants[0].net}
-                      cardName={cardName}
-                      onRenamed={onRenamed}
-                    />
-                  ))}
-                </div>
-              </>
+            {cardLabel !== null && where.byCard.length > 1 && (
+              <CardSplit
+                byCard={where.byCard}
+                cardLabel={cardLabel}
+                colourOf={colourOf}
+              />
             )}
-            <h3>Largest purchases</h3>
-            <div className="table-scroll">
-              <table className="txn-table" aria-label="Largest purchases">
-                <thead>
-                  <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Merchant</th>
-                    {cardName && <th scope="col">Card</th>}
-                    <th scope="col" className="num">
-                      Amount
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {where.largest.map((t) => (
-                    <tr key={t.id}>
-                      <td className="nowrap">{formatDateLabel(t.dateISO)}</td>
-                      <td>{t.merchant}</td>
-                      {cardName && <td>{cardName(t.cardId)}</td>}
-                      <td className="num amount">{formatINR(-t.amount)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </>
         )}
       </section>
 
-      <section aria-labelledby="subscriptions-heading">
-        <h2 id="subscriptions-heading">Subscriptions</h2>
-        {subscriptions.length === 0 ? (
-          <p className="muted">
-            No repeating charges found. A monthly charge shows here once it
-            appears three months in a row; a yearly one, on its second year.
-          </p>
-        ) : (
-          <>
-            {monthly.length > 0 && (
-              <p className="insights-lead">
-                About{' '}
-                <span className="amount">{formatINR(insights.committed)}</span>{' '}
-                a month goes to {plural(monthly.length, 'monthly subscription')}
-                .
-              </p>
-            )}
-            <div className="table-scroll">
-              <table className="txn-table" aria-label="Subscriptions">
-                <thead>
-                  <tr>
-                    <th scope="col">Merchant</th>
-                    <th scope="col">How often</th>
-                    {cardName && <th scope="col">Card</th>}
-                    <th scope="col" className="num">
-                      Amount
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {subscriptions.map((s) => (
-                    <tr key={`${s.cardId}|${s.merchant}`}>
-                      <td>{s.merchant}</td>
-                      <td>
+      {where.merchants.length > 0 && (
+        <section className="panel" aria-labelledby="merchants-heading">
+          <h2 id="merchants-heading" tabIndex={-1}>
+            Top merchants
+          </h2>
+          <div
+            className="cost-list"
+            role="group"
+            aria-labelledby="merchants-heading"
+          >
+            {where.merchants.map((m) => (
+              <MerchantRow
+                key={m.key}
+                merchant={m}
+                share={m.net / where.merchants[0].net}
+                cardName={cardName}
+                onRenamed={onRenamed}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="two">
+        {where.largest.length > 0 && (
+          <section className="panel" aria-labelledby="largest-heading">
+            <h2 id="largest-heading">Largest purchases</h2>
+            <ul className="rows" aria-labelledby="largest-heading">
+              {where.largest.map((t) => (
+                <li key={t.id}>
+                  <span className="row-main">
+                    <span className="row-title">{t.merchant}</span>
+                    <span className="row-meta">
+                      {formatDateLabel(t.dateISO)}
+                      {cardName && (
+                        <span className="inline-card">
+                          , {cardName(t.cardId)}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  {cardLabel?.(t.cardId)}
+                  <Money amount={-t.amount} className="row-amt" />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section className="panel" aria-labelledby="subscriptions-heading">
+          <h2 id="subscriptions-heading">Subscriptions</h2>
+          {subscriptions.length === 0 ? (
+            <p className="muted">
+              No repeating charges found. A monthly charge shows here once it
+              appears three months in a row; a yearly one, on its second year.
+            </p>
+          ) : (
+            <>
+              {monthly.length > 0 && (
+                <p className="insights-lead">
+                  About{' '}
+                  <span className="amount">
+                    {formatINR(insights.committed)}
+                  </span>{' '}
+                  a month goes to{' '}
+                  {plural(monthly.length, 'monthly subscription')}.
+                </p>
+              )}
+              <ul className="rows" aria-labelledby="subscriptions-heading">
+                {subscriptions.map((s) => (
+                  <li key={`${s.cardId}|${s.merchant}`}>
+                    <span className="row-main">
+                      <span className="row-title">{s.merchant}</span>
+                      <span className="row-meta">
                         {s.cadence === 'monthly'
                           ? `Monthly since ${formatPeriodLabel(s.since)}`
                           : `Yearly, next around ${formatPeriodLabel(
                               addYear(s.lastPeriod),
                             )}`}
-                      </td>
-                      {cardName && <td>{cardName(s.cardId)}</td>}
-                      <td className="num">
-                        <span className="amount">{formatINR(s.amount)}</span>{' '}
-                        {s.previousAmount !== undefined && (
-                          <span className="price-rise">
-                            Up from {formatINR(s.previousAmount)}
+                        {cardName && (
+                          <span className="inline-card">
+                            , {cardName(s.cardId)}
                           </span>
                         )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </section>
-
-      <section aria-labelledby="costs-heading">
-        <h2 id="costs-heading">
-          What {singleCard ? 'it costs' : 'your cards cost'}
-        </h2>
-        <p className="insights-lead">
-          {costTotal > 0 && (
-            <>
-              <span className="amount">{formatINR(costTotal)}</span> in card
-              charges, after waivers.
+                      </span>
+                      {s.previousAmount !== undefined && (
+                        <span className="price-rise">
+                          Up from {formatINR(s.previousAmount)}
+                        </span>
+                      )}
+                    </span>
+                    {cardLabel?.(s.cardId)}
+                    <Money amount={s.amount} className="row-amt" />
+                  </li>
+                ))}
+              </ul>
             </>
           )}
-          {noCharges && 'No card charges in these months.'}
-          {!noCharges &&
-            costTotal <= 0 &&
-            'More came back in waivers and reversals than was charged in these months.'}
-        </p>
-        <div className="cost-list">
-          {costRows.map(([kind, label]) => (
-            <CostRow
-              key={kind}
-              label={label}
-              value={costs.amounts[kind]}
-              lines={costs.lines[kind]}
-              cardName={cardName}
-            />
-          ))}
-        </div>
-      </section>
+        </section>
+      </div>
 
-      <section aria-labelledby="credit-heading">
-        <h2 id="credit-heading">Credit used</h2>
-        {credit.length === 0 ? (
-          <p className="muted">
-            The newest statements here don’t show both a total due and a credit
-            limit.
-          </p>
-        ) : (
-          <>
-            <p className="section-note muted">
-              Based on the latest imported statement
-              {credit.length > 1 ? ' of each card' : ''}.
+      <div className="two">
+        <section className="panel" aria-labelledby="credit-heading">
+          <h2 id="credit-heading">Credit used</h2>
+          {credit.length === 0 ? (
+            <p className="muted">
+              The newest statements here don’t show both a total due and a
+              credit limit.
             </p>
-            <ul className="credit-list">
-              {credit.map((c) => (
-                <li key={c.cardId}>
-                  <div className="credit-head">
-                    {cardName && (
-                      <span className="credit-card">{cardName(c.cardId)}</span>
-                    )}
+          ) : (
+            <>
+              <ul className="rings">
+                {credit.map((c) => (
+                  <li key={c.cardId}>
+                    <CreditRing ratio={c.ratio} colour={colourOf(c.cardId)} />
                     <span
                       className="credit-pct"
                       data-high={high(c.ratio) || undefined}
                     >
                       {Math.round(c.ratio * 100)}%
                     </span>
-                  </div>
-                  <span
-                    className="share-bar credit-bar"
-                    aria-hidden="true"
-                    data-high={high(c.ratio) || undefined}
-                  >
-                    <span
-                      style={{ width: `${Math.min(100, c.ratio * 100)}%` }}
-                    />
-                  </span>
-                  <p className="credit-detail muted">
-                    {formatINR(Math.max(0, c.totalDue))} of{' '}
-                    {formatINR(c.creditLimit)} limit
-                  </p>
-                </li>
-              ))}
-            </ul>
-            {credit.some((c) => high(c.ratio)) && (
+                    {cardName && (
+                      <span className="credit-card">{cardName(c.cardId)}</span>
+                    )}
+                    <span className="credit-detail muted">
+                      {formatINR(Math.max(0, c.totalDue))} of{' '}
+                      {formatINR(c.creditLimit)} limit
+                    </span>
+                  </li>
+                ))}
+              </ul>
               <p className="section-note muted">
-                Lenders often read more than{' '}
-                {Math.round(HIGH_UTILISATION * 100)}% of a limit in use as
-                stretched credit, which can weigh on a credit score.
+                Based on the latest imported statement
+                {credit.length > 1 ? ' of each card' : ''}.
+                {credit.some((c) => high(c.ratio)) &&
+                  ` Lenders often read more than ${Math.round(
+                    HIGH_UTILISATION * 100,
+                  )}% of a limit in use as stretched credit, which can weigh on a credit score.`}
               </p>
+            </>
+          )}
+        </section>
+
+        <section className="panel" aria-labelledby="costs-heading">
+          <h2 id="costs-heading">
+            What {singleCard ? 'it costs' : 'your cards cost'}
+          </h2>
+          <p className="insights-lead">
+            {costTotal > 0 && (
+              <>
+                <span className="amount">{formatINR(costTotal)}</span> in card
+                charges, after waivers.
+              </>
             )}
-          </>
-        )}
-      </section>
+            {noCharges && 'No card charges in these months.'}
+            {!noCharges &&
+              costTotal <= 0 &&
+              'More came back in waivers and reversals than was charged in these months.'}
+          </p>
+          <div className="cost-list">
+            {costRows.map(([kind, label]) => (
+              <CostRow
+                key={kind}
+                label={label}
+                value={costs.amounts[kind]}
+                lines={costs.lines[kind]}
+                cardName={cardName}
+              />
+            ))}
+          </div>
+        </section>
+      </div>
 
       {duplicates.length > 0 && (
-        <section aria-labelledby="duplicates-heading">
+        <section className="panel" aria-labelledby="duplicates-heading">
           <h2 id="duplicates-heading">Possible duplicates</h2>
-          <p>Charged more than once on the same day, for the same amount.</p>
+          <p className="insights-lead">
+            Charged more than once on the same day, for the same amount.
+          </p>
           <div className="table-scroll">
-            <table className="txn-table" aria-label="Possible duplicates">
+            <table className="data-table" aria-label="Possible duplicates">
               <thead>
                 <tr>
                   <th scope="col">Date</th>
@@ -498,7 +524,7 @@ function InsightSections({
                   <tr
                     key={`${d.cardId}|${d.merchant}|${d.dateISO}|${d.amount}`}
                   >
-                    <td className="nowrap">{formatDateLabel(d.dateISO)}</td>
+                    <td>{formatDateLabel(d.dateISO)}</td>
                     <td>{d.merchant}</td>
                     {cardName && <td>{cardName(d.cardId)}</td>}
                     <td className="num">{d.count}</td>
@@ -510,6 +536,37 @@ function InsightSections({
           </div>
         </section>
       )}
+    </>
+  );
+}
+
+/** Each card's share of the spend: one pill bar, then a row per card. */
+function CardSplit({
+  byCard,
+  cardLabel,
+  colourOf,
+}: {
+  byCard: { cardId: string; net: number }[];
+  cardLabel: (id: string) => ReactNode;
+  colourOf: (id: string) => string;
+}) {
+  const total = byCard.reduce((sum, c) => sum + c.net, 0);
+  return (
+    <>
+      <div className="segbar" aria-hidden="true">
+        {byCard.map((c) => (
+          <CardShare key={c.cardId} colour={colourOf(c.cardId)} grow={c.net} />
+        ))}
+      </div>
+      <ul className="shares">
+        {byCard.map((c) => (
+          <li key={c.cardId}>
+            {cardLabel(c.cardId)}
+            <Money amount={c.net} className="row-amt" />
+            <span className="pct">{Math.round((c.net / total) * 100)}%</span>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }
@@ -595,7 +652,7 @@ function LinesRow({
         {bar}
       </summary>
       <div className="table-scroll">
-        <table className="txn-table" aria-label={`${label}: lines`}>
+        <table className="data-table" aria-label={`${label}: lines`}>
           <thead>
             <tr>
               <th scope="col">Date</th>
@@ -609,7 +666,7 @@ function LinesRow({
           <tbody>
             {lines.map((t) => (
               <tr key={t.id}>
-                <td className="nowrap">{formatDateLabel(t.dateISO)}</td>
+                <td>{formatDateLabel(t.dateISO)}</td>
                 <td>{t.payee}</td>
                 {cardName && <td>{cardName(t.cardId)}</td>}
                 <td className="num">
@@ -776,7 +833,7 @@ function high(ratio: number): boolean {
  * green, as on the statement pages. */
 function CostAmount({ value }: { value: number }) {
   if (value < 0)
-    return <span className="amount amount-credit">+{formatINR(-value)}</span>;
+    return <span className="amount money-in">+{formatINR(-value)}</span>;
   return <span className="amount">{formatINR(value)}</span>;
 }
 

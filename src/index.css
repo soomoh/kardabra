@@ -1526,6 +1526,405 @@ input[type='number']::-webkit-inner-spin-button {
   }
 }
 
+/* ---------- Insights ---------- */
+
+/* The card picker and the months, on the field. */
+.insights-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) var(--s5);
+}
+.field-select {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-weight: 600;
+}
+.page-field select {
+  border-color: currentColor;
+  background-color: transparent;
+  color: inherit;
+}
+.page-field option {
+  background-color: var(--panel);
+  color: var(--ink);
+}
+/* Radios drawn as a segmented pill (native arrow keys, radio semantics). */
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin: 0;
+  padding: var(--s1);
+  border: 0;
+  border-radius: 24px;
+  background: color-mix(in oklab, currentColor 12%, transparent);
+}
+.segmented label {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-sm);
+  padding: 0 var(--s4);
+  border-radius: var(--r-full);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  opacity: 0.85;
+  cursor: pointer;
+  transition:
+    background-color var(--effects-ms) var(--effects),
+    color var(--effects-ms) var(--effects);
+}
+.segmented label:hover {
+  opacity: 1;
+}
+.segmented label:has(:checked) {
+  background: var(--ftext);
+  color: var(--fbg);
+  opacity: 1;
+}
+.segmented label:has(:focus-visible) {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .segmented label:has(:checked) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* Two panels share a row only when they are the same kind of list or
+   meter, stretched to one height (insights layout rule, 2026-12-07). */
+.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s4);
+  align-items: stretch;
+}
+.two:empty {
+  display: none;
+}
+@media (max-width: 720px) {
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.insights-lead {
+  margin-bottom: var(--s4);
+  color: var(--ink-2);
+}
+.insights-lead .amount {
+  color: var(--ink);
+  font-weight: 700;
+}
+.section-note {
+  margin-top: var(--s4);
+  font-size: var(--text-sm);
+}
+.big-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+.fig-amt {
+  font-family: var(--font-head);
+  font-size: 2.75rem;
+  font-weight: 760;
+  line-height: 1;
+  letter-spacing: -0.025em;
+}
+.fig-amt .paise {
+  opacity: 0.7;
+}
+.cardname {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-weight: 600;
+}
+
+/* Each card's share: pills with gaps, then a row per card. */
+.segbar {
+  display: flex;
+  gap: 6px;
+  height: 20px;
+  margin-bottom: var(--s4);
+}
+.segbar span {
+  flex-basis: 0;
+  min-width: 20px;
+  border-radius: var(--r-full);
+  background: var(--cc);
+  transform-origin: left;
+}
+.shares {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2) var(--s6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shares li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 3rem;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+}
+.pct {
+  color: var(--ink-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ranked lists: label, meta, and the amount in one right-aligned column.
+   Rows banded, no lines between them. */
+.rows {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 7.5rem;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 52px;
+  padding: var(--s1) var(--s3);
+  border-radius: var(--r-row);
+}
+.rows li:has(> :nth-child(2):last-child) {
+  grid-template-columns: minmax(0, 1fr) 7.5rem;
+}
+.rows li:nth-child(odd) {
+  background: var(--inset);
+}
+.rows .row-amt {
+  text-align: right;
+}
+.row-main {
+  display: grid;
+  min-width: 0;
+}
+.row-title {
+  font-weight: 650;
+}
+.row-meta {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+.inline-card {
+  display: none;
+}
+.price-rise {
+  color: var(--error);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+@media (max-width: 720px) {
+  .shares {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* A row is two lines; the card moves into the meta line. */
+  .rows li,
+  .rows li:has(> :nth-child(2):last-child) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .rows li > .cardname {
+    display: none;
+  }
+  .inline-card {
+    display: inline;
+  }
+}
+
+/* A figure that opens to the statement lines behind it. */
+.cost-list {
+  display: grid;
+  gap: var(--s1);
+}
+.cost-row {
+  border-radius: var(--r-row);
+}
+.cost-row:nth-child(odd) {
+  background: var(--inset);
+}
+.cost-row > summary,
+div.cost-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  min-height: 52px;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-row);
+  list-style: none;
+}
+.cost-row > summary {
+  cursor: pointer;
+}
+.cost-row > summary::-webkit-details-marker {
+  display: none;
+}
+/* The open/closed chevron, drawn: it turns as the row opens. */
+.cost-row > summary > span:first-child {
+  position: relative;
+  padding-left: 15px;
+  font-weight: 650;
+}
+.cost-row > summary > span:first-child::before {
+  content: '';
+  position: absolute;
+  top: 0.55em;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  rotate: -45deg;
+  transition: rotate var(--spatial-fast-ms) var(--spatial-fast);
+}
+.cost-row[open] > summary > span:first-child::before {
+  rotate: 45deg;
+}
+.cost-row > summary:hover {
+  box-shadow: inset 0 0 0 2px var(--outline-variant);
+}
+div.cost-row > span:first-child {
+  padding-left: 15px;
+  font-weight: 650;
+}
+.cost-count {
+  font-weight: 500;
+}
+.cost-row .amount {
+  font-weight: 650;
+  text-align: right;
+}
+.cost-row > .table-scroll,
+.cost-row > .merchant-name {
+  padding: 0 var(--s3) var(--s3);
+}
+.money-in {
+  color: var(--ok);
+}
+/* A merchant's share of the biggest one: a round bar under its name. */
+.share-bar {
+  grid-column: 1 / -1;
+  display: block;
+  height: 12px;
+  overflow: hidden;
+  border-radius: var(--r-full);
+  background: var(--panel);
+}
+.cost-row:nth-child(even) .share-bar {
+  background: var(--inset);
+}
+.share-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+}
+.merchant-name {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+}
+.merchant-renames {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.merchant-renames li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+}
+.bank-name {
+  font-weight: 650;
+}
+.merchant-name-hint {
+  font-size: var(--text-sm);
+}
+
+/* Credit used: a ring per card in its colour; the % red past 30%. */
+.rings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rings li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  text-align: center;
+}
+.ring {
+  width: 96px;
+  height: 96px;
+}
+.ring-track {
+  fill: none;
+  stroke: var(--inset);
+  stroke-width: 9;
+}
+.ring-value {
+  fill: none;
+  stroke: var(--cc);
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+.credit-pct {
+  position: absolute;
+  top: 36px;
+  font: 760 1.25rem / 1 var(--font-head);
+}
+.credit-pct[data-high] {
+  color: var(--error);
+}
+.credit-card {
+  margin-top: var(--s2);
+  font-weight: 650;
+}
+.credit-detail {
+  font-size: var(--text-sm);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .segbar span,
+  .share-bar > span {
+    animation: grow-x var(--spatial-slow-ms) var(--spatial-slow) 300ms both;
+    transform-origin: left;
+  }
+  .ring-value {
+    animation: ring-in 1.2s var(--spatial-slow) 400ms both;
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0.1);
+  }
+}
+@keyframes ring-in {
+  from {
+    stroke-dasharray: 0 400;
+  }
+}
+
 /* ---------- Segmented choice ---------- */
 
 .seg {
@@ -2360,270 +2759,6 @@ h1[tabindex='-1']:focus {
 }
 /* Purchases stay in ink; only money coming back is coloured (it also
    carries a + sign, so colour is never the only cue). */
-/* --- Insights page --- */
-.insights-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-md) var(--space-lg);
-  margin-block: var(--space-md) var(--space-xs);
-}
-.insights-controls select {
-  min-width: 12rem;
-  max-width: 100%;
-  font-size: var(--text-base);
-  font-weight: 400;
-}
-/* Text options in one pill, the theme toggle's pattern: the ring, not the
-   faint fill, carries the state (3:1 on paper). */
-.segmented {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.segmented legend {
-  padding: 0;
-  margin-bottom: var(--space-2xs);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.segmented-options {
-  display: inline-flex;
-  flex-wrap: wrap;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-full);
-}
-.segmented label {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--control-height-sm);
-  padding: 0 var(--space-md);
-  border: 1px solid transparent;
-  border-radius: var(--radius-full);
-  color: var(--ink-muted);
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    color var(--dur) var(--ease),
-    border-color var(--dur) var(--ease);
-}
-.segmented label:hover {
-  color: var(--ink);
-}
-.segmented label:active {
-  transform: translateY(1px);
-}
-.segmented label:has(:checked) {
-  border-color: var(--line-strong);
-  background: var(--surface);
-  color: var(--ink);
-}
-.segmented label:has(:focus-visible) {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-@media (forced-colors: active) {
-  .segmented label:has(:checked) {
-    forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
-  }
-}
-.insights-range {
-  margin: 0;
-}
-/* Heading > figure > subhead > table heading: each step clearly smaller,
-   so the page reads top-down (h1 30, h2 24, figure 20, h3 18, th 14). */
-.insights-page h2 {
-  font-size: var(--text-2xl);
-}
-.insights-page h3 {
-  margin: var(--space-lg) 0 var(--space-2xs);
-  font-size: var(--text-lg);
-  font-weight: 650;
-}
-.insights-lead .amount {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 700;
-}
-/* A small line under a heading saying what the section is based on. */
-.section-note {
-  margin: calc(-1 * var(--space-xs)) 0 var(--space-sm);
-  font-size: var(--text-sm);
-}
-/* A cell with a second line ("Up from …") keeps the row's first lines level. */
-.insights-page .txn-table td {
-  vertical-align: top;
-}
-/* In-text links: ink, underlined, green on hover (the brand's action colour). */
-.insights-page p a,
-.empty-state a,
-.insights-page p a:hover,
-.empty-state a:hover {
-  color: var(--primary-ink);
-}
-.insights-page section > p {
-  max-width: 65ch;
-}
-/* A merchant's share of the biggest one: a thin rule under its name, so
-   the list reads at a glance without a chart. */
-.share-bar {
-  display: block;
-  height: 4px;
-  margin-top: var(--space-2xs);
-  border-radius: var(--radius-full);
-  background: var(--line);
-}
-.share-bar > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--ink-muted);
-}
-/* The limit's full extent must show, so the track gets an edge. */
-.credit-bar {
-  margin-top: var(--space-2xs);
-  height: 8px;
-  outline: 1px solid var(--line-strong);
-  outline-offset: -1px;
-}
-.credit-bar[data-high] > span {
-  background: var(--attention);
-}
-.price-rise {
-  display: block;
-  color: var(--attention-ink);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.cost-row {
-  border-bottom: 1px solid var(--line);
-}
-.cost-row:not(details),
-.cost-row > summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-md);
-  min-height: var(--control-height);
-  padding: var(--space-2xs) 0;
-}
-.cost-row .amount {
-  white-space: nowrap;
-}
-/* A row with lines behind it opens like the import review's lists. */
-.cost-row > summary {
-  list-style: none;
-  cursor: pointer;
-}
-.cost-row > summary::-webkit-details-marker {
-  display: none;
-}
-/* The label wraps as text; the chevron sits in its own gutter. */
-.cost-row > summary > span:first-child {
-  flex: 1;
-  position: relative;
-  padding-left: var(--space-md);
-}
-.cost-row > summary > span:first-child::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0.45em;
-  width: 0.45rem;
-  height: 0.45rem;
-  border-right: 2px solid var(--ink-muted);
-  border-bottom: 2px solid var(--ink-muted);
-  transform: rotate(-45deg);
-  transition: transform var(--dur) var(--ease);
-}
-.cost-row[open] > summary > span:first-child::before {
-  transform: rotate(45deg);
-}
-.cost-row > summary:hover .cost-count {
-  color: var(--ink);
-}
-/* A share bar under the row spans it, so every row's track is the same
-   length whatever the width of its amount. */
-.cost-row > summary:has(> .share-bar) {
-  flex-wrap: wrap;
-  row-gap: 0;
-}
-.cost-row > summary > .share-bar {
-  flex-basis: calc(100% - var(--space-md));
-  margin-left: var(--space-md);
-}
-.cost-row .table-scroll {
-  margin: 0 0 var(--space-sm) var(--space-md);
-}
-.merchant-name {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-xs);
-  margin: 0 0 var(--space-sm) var(--space-md);
-}
-.merchant-renames {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--text-sm);
-}
-.merchant-renames li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-xs);
-}
-.merchant-renames .bank-name {
-  overflow-wrap: anywhere;
-}
-.merchant-name-hint {
-  margin: 0;
-  font-size: var(--text-sm);
-}
-.cost-count {
-  font-size: var(--text-sm);
-  white-space: nowrap;
-}
-.credit-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.credit-list li + li {
-  margin-top: var(--space-md);
-}
-.credit-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-md);
-}
-.credit-card {
-  font-weight: 650;
-}
-.credit-pct {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.credit-pct[data-high] {
-  color: var(--attention-ink);
-}
-.credit-detail {
-  margin: var(--space-2xs) 0 0;
-  font-size: var(--text-sm);
-}
-.credit-list + .section-note {
-  margin-top: var(--space-sm);
-  max-width: 65ch;
-}
-
 /* --- Touch --- */
 
 /* Fingers need 44px (Apple/WCAG AAA guidance); a mouse doesn't, so the

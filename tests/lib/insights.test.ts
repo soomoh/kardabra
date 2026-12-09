@@ -143,6 +143,44 @@ describe('resolveRange', () => {
 });
 
 describe('whereItWent', () => {
+  test('splits net purchases by card, largest first, leaving out a card that netted nothing', () => {
+    const txns = labelTransactions(
+      store({
+        a: {
+          months: {
+            '2026-03': [
+              [1, 'PAYMENT RECEIVED THANK YOU', 9000],
+              [2, 'AMAZON PAY INDIA', -3000],
+              [3, 'AMAZON PAY INDIA', 500], // refund
+            ],
+          },
+        },
+        b: {
+          months: {
+            '2026-03': [
+              [1, 'PAYMENT RECEIVED THANK YOU', 9000],
+              [2, 'BOOKSHOP', -4000],
+              [4, 'FUEL SURCHARGE', -40], // a fee, not spending
+            ],
+          },
+        },
+        c: {
+          months: {
+            '2026-03': [
+              [1, 'PAYMENT RECEIVED THANK YOU', 9000],
+              [2, 'BOOKSHOP', -200],
+              [3, 'BOOKSHOP', 200], // fully refunded
+            ],
+          },
+        },
+      }),
+    );
+    expect(whereItWent(txns).byCard).toEqual([
+      { cardId: 'b', net: 4000 },
+      { cardId: 'a', net: 2500 },
+    ]);
+  });
+
   test('nets refunds against their merchant and ranks by what is left', () => {
     const txns = labelTransactions(
       store({
