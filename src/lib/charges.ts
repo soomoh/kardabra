@@ -201,10 +201,22 @@ export function feeDiscrepancyNote(
 ): string | null {
   if (label === undefined || feeNet <= 0) return null;
   if (label.type === 'LTF') {
-    return `${formatINR(feeNet)} annual fee detected on a card marked lifetime free — worth verifying with the bank.`;
+    return `${formatINR(feeNet)} annual fee detected on a card marked lifetime free.`;
   }
   if (label.type === 'FYF') {
     return `${formatINR(feeNet)} annual fee detected — expected only from the second year; verify if this card is still in year one.`;
   }
+  return null;
+}
+
+/** What the statement charged in interest and late fees, named apart: an
+ * EMI's interest is not a penalty, and saying "interest and late fees"
+ * for it alarmed someone paying one (feedback 2026-12-10). */
+export function feeLine(interest: number, late: number): string | null {
+  if (interest > 0 && late > 0) {
+    return `Includes ${formatINR(interest)} in interest and ${formatINR(late)} in late fees`;
+  }
+  if (interest > 0) return `Includes ${formatINR(interest)} in interest`;
+  if (late > 0) return `Includes ${formatINR(late)} in late fees`;
   return null;
 }

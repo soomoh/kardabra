@@ -3,7 +3,6 @@ import {
   monthlyTrends,
   cycleKey,
   visibleMonthTotals,
-  allocateSegmentHeights,
   type TrendsCard,
   type TrendsCycle,
 } from '../../src/lib/trends';
@@ -187,73 +186,6 @@ describe('monthlyTrends — unpaid months', () => {
   });
 });
 
-describe('allocateSegmentHeights — sizes stay honest', () => {
-  const sum = (r: { heights: number[]; gap: number }) =>
-    r.heights.reduce((a, b) => a + b, 0) +
-    r.gap * (r.heights.filter((h) => h > 0).length - 1);
-
-  it('proportional when everything already clears the minimum', () => {
-    const r = allocateSegmentHeights([300, 100], 100, 2, 2);
-    // available = 100 - 2 = 98; 3:1 -> 73.5 / 24.5
-    expect(r.heights[0]).toBeCloseTo(73.5, 5);
-    expect(r.heights[1]).toBeCloseTo(24.5, 5);
-    expect(sum(r)).toBeCloseTo(100, 5);
-  });
-
-  it('₹3,000 vs ₹500 in a short bar stays about 6:1, never equal', () => {
-    // The case that read as two equal blocks: a ~15px bar, the small
-    // one unpaid (min 4) — before, the minimums forced an equal split.
-    const r = allocateSegmentHeights([3000, 500], 15, [2, 4], 3);
-    expect(r.gap).toBeCloseTo(15 * 0.15, 5); // gap shrinks on a short bar
-    expect(r.heights[0] / r.heights[1]).toBeGreaterThan(2);
-    expect(r.heights[0]).toBeGreaterThan(r.heights[1]);
-    expect(sum(r)).toBeCloseTo(15, 5);
-  });
-
-  it('raises a tiny value to its minimum so it stays visible', () => {
-    const r = allocateSegmentHeights([1, 999], 100, 2, 2);
-    expect(r.heights[0]).toBe(2);
-    expect(sum(r)).toBeCloseTo(100, 5);
-  });
-
-  it('the LARGEST segment pays for the raise, not a middle one', () => {
-    const r = allocateSegmentHeights([1, 500, 1000], 100, 4, 2);
-    expect(r.heights[0]).toBe(4);
-    expect(r.heights[1]).toBeCloseTo((500 / 1501) * 96, 5);
-    expect(sum(r)).toBeCloseTo(100, 5);
-  });
-
-  it('never draws a smaller value as tall as a bigger one: falls back to proportional', () => {
-    // Raising 90 to its 60px minimum would push 100 down to 40px.
-    const r = allocateSegmentHeights([100, 90], 100, [2, 60], 0);
-    expect(r.heights[0]).toBeGreaterThan(r.heights[1]);
-    expect(r.heights[0] / r.heights[1]).toBeCloseTo(100 / 90, 5);
-  });
-
-  it('proportional, not equal, when the minimums do not fit', () => {
-    const r = allocateSegmentHeights([1, 2, 3, 4], 10, 4, 2);
-    expect(r.heights[3] / r.heights[0]).toBeCloseTo(4, 5);
-    expect(sum(r)).toBeCloseTo(10, 5);
-  });
-
-  it('zeros get exactly zero and no gap', () => {
-    const r = allocateSegmentHeights([0, 300, 0, 100], 100, 2, 2);
-    expect(r.heights[0]).toBe(0);
-    expect(r.heights[2]).toBe(0);
-    expect(r.heights[1] + r.heights[3] + r.gap).toBeCloseTo(100, 5);
-  });
-
-  it('all-zero input: all-zero output', () => {
-    expect(allocateSegmentHeights([0, 0, 0], 100, 2, 2).heights).toEqual([
-      0, 0, 0,
-    ]);
-  });
-
-  it('single segment: the whole bar', () => {
-    expect(allocateSegmentHeights([42], 100, 2, 2).heights).toEqual([100]);
-  });
-});
-
 describe('monthlyTrends — missing statements', () => {
   it('marks a month between a card’s first and last statement as missing, not zero', () => {
     const trends = monthlyTrends(
@@ -271,5 +203,34 @@ describe('monthlyTrends — missing statements', () => {
     expect(a.missing[at('2025-06')]).toBe(false);
     expect(a.missing[at('2025-07')]).toBe(false);
     expect(a.missing[at('2025-09')]).toBe(false);
+    // Only months with a statement get a point on the line.
+    expect(a.known).toEqual(
+      trends.periods.map((p) => p === '2025-07' || p === '2025-09'),
+    );
+  });
+});
+
+describe('monthlyTrends — colours', () => {
+  it('each card line takes its card’s colour; the folded line has none', () => {
+    const cards = Array.from({ length: 9 }, (_, i) => ({
+      id: `c${i}`,
+      nickname: `C${i}`,
+      createdAt: `2025-01-0${i + 1}T00:00:00Z`,
+      colour: (i + 2) % 4,
+    }));
+    const trends = monthlyTrends(cards, [
+      { cardId: 'c0', period: '2025-07', spend: 100 },
+    ]);
+    expect(trends.series.map((s) => s.colour)).toEqual([
+      2,
+      3,
+      0,
+      1,
+      2,
+      3,
+      0,
+      1,
+      null,
+    ]);
   });
 });

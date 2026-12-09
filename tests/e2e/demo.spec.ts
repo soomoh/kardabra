@@ -79,7 +79,7 @@ test('the real app has no demo banner, and its empty dashboard links to the demo
     '#/',
   );
   await expect(
-    page.getByRole('link', { name: 'See a demo with made-up data' }),
+    page.getByRole('link', { name: 'See a demo first.' }),
   ).toHaveAttribute('href', 'https://demo.kardabra.app/');
   await expect(page.locator('.demo-bar')).toHaveCount(0);
 });

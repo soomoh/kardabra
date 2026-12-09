@@ -170,6 +170,10 @@ export function billsIn(
 export interface PaymentLine {
   prefix: string;
   dateISO: string;
+  /** Days from today to the due date: negative once it has passed. */
+  daysUntil: number;
+  /** Past due, and recently enough to be a real miss (not stale data). */
+  overdue: boolean;
 }
 
 /** A timely update below the headline. `importCard` names the card whose
@@ -213,6 +217,8 @@ export function billsInCopy(result: BillsIn, todayISO: string): BillsInCopy {
             ? 'Payment overdue since'
             : 'Next payment before',
       dateISO: earliestDueISO,
+      daysUntil: daysBetweenISO(todayISO, earliestDueISO),
+      overdue: pastDays > 0 && pastDays <= STALE_DUE_DAYS,
     };
   }
 

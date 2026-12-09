@@ -12,6 +12,8 @@ export interface TrendsCard {
   id: string;
   nickname: string;
   createdAt: string; // ISO date-time — the stable ordering key, see below
+  /** The card's colour (lib/cardColour.ts). */
+  colour?: number;
 }
 
 /** The slice of CycleRecord this module needs. */
@@ -27,6 +29,8 @@ export interface TrendsCycle {
 export interface TrendSeries {
   cardId: string | null;
   nickname: string;
+  /** The card's colour; null for the folded 'Other' line (drawn grey). */
+  colour: number | null;
   values: number[];
   /** Per period: the bill for that month is still unpaid (drawn hatched). */
   unpaid: boolean[];
@@ -34,15 +38,17 @@ export interface TrendSeries {
    * ones — its spend is unknown, not zero (the value is 0, so nothing is
    * drawn; the breakdown and table say "no statement"). */
   missing: boolean[];
+  /** Per period: a statement exists, so the month has a point on the line.
+   * Before a card's first statement there is nothing to draw, not ₹0. */
+  known: boolean[];
 }
 
 export interface MonthlyTrends {
   /** The trailing TRAILING_MONTHS periods ending at the latest cycle,
    * oldest first; empty when there are no cycles. */
   periods: string[];
-  /** Oldest card first, then 'Other'. Colours follow this order, so a
-   * card keeps its colour however spend ranks shift — toggling one card off
-   * never repaints the others. */
+  /** Oldest card first, then 'Other'. Each line has its card's own
+   * colour, so toggling one card off never repaints the others. */
   series: TrendSeries[];
   /** Sum across every series (including Other), one per period. */
   monthTotals: number[];
@@ -137,6 +143,12 @@ export function monthlyTrends(
     );
   }
 
+  function knownFor(cardIds: string[]): boolean[] {
+    return periods.map((period) =>
+      cardIds.some((id) => hasCycle.has(cycleKey(id, period))),
+    );
+  }
+
   function unpaidFor(cardIds: string[]): boolean[] {
     return periods.map((period) =>
       cardIds.some((id) => unpaidKeys.has(cycleKey(id, period))),
@@ -146,9 +158,11 @@ export function monthlyTrends(
   const series: TrendSeries[] = namedCards.map((card) => ({
     cardId: card.id,
     nickname: card.nickname,
+    colour: card.colour ?? 0,
     values: valuesFor(card.id),
     unpaid: unpaidFor([card.id]),
     missing: missingFor([card.id]),
+    known: knownFor([card.id]),
   }));
 
   if (foldedCards.length > 0) {
@@ -161,9 +175,11 @@ export function monthlyTrends(
     series.push({
       cardId: null,
       nickname: 'Other',
+      colour: null,
       values: foldedValues,
       unpaid: unpaidFor(foldedCards.map((card) => card.id)),
       missing: missingFor(foldedCards.map((card) => card.id)),
+      known: knownFor(foldedCards.map((card) => card.id)),
     });
   }
 
@@ -187,75 +203,4 @@ export function visibleMonthTotals(
   return visible[0].values.map((_, periodIndex) =>
     visible.reduce((sum, s) => sum + s.values[periodIndex], 0),
   );
-}
-
-/**
- * Pixel heights for one bar's stacked segments, index-aligned with `values`,
- * plus the gap to draw between them.
- *
- * Proportional first: a ₹3,000 segment is drawn six times a ₹500 one. A
- * value > 0 is raised to its minimum (`minPx`, one number or one per
- * segment) only so it doesn't vanish, and only when that keeps the size
- * order — a smaller spend is never drawn as tall as a bigger one in the
- * same bar; otherwise the bar stays purely proportional. Gaps shrink on
- * short bars (at most 15% of the bar) rather than eat small segments.
- * Heights plus gaps always sum to `barHeightPx`, so the bar stays true to
- * the month total. Exact numbers live in the tooltip and table.
- */
-export function allocateSegmentHeights(
-  values: number[],
-  barHeightPx: number,
-  minPx: number | number[],
-  gapPx: number,
-): { heights: number[]; gap: number } {
-  const minOf = (index: number) =>
-    Array.isArray(minPx) ? (minPx[index] ?? 0) : minPx;
-  const heights = values.map(() => 0);
-  const nonzero = values
-    .map((value, index) => ({ value, index }))
-    .filter((entry) => entry.value > 0)
-    .map((entry) => entry.index);
-  if (nonzero.length === 0) return { heights, gap: gapPx };
-
-  const gaps = nonzero.length - 1;
-  const gap = gaps === 0 ? gapPx : Math.min(gapPx, (barHeightPx * 0.15) / gaps);
-  const available = Math.max(0, barHeightPx - gap * gaps);
-  const total = nonzero.reduce((sum, index) => sum + values[index], 0);
-  for (const index of nonzero) {
-    heights[index] = (values[index] / total) * available;
-  }
-  const proportional = heights.slice();
-
-  // Raise under-min segments, then repay those pixels from the segment(s)
-  // with the most room above their own minimum.
-  let deficit = 0;
-  for (const index of nonzero) {
-    if (heights[index] < minOf(index)) {
-      deficit += minOf(index) - heights[index];
-      heights[index] = minOf(index);
-    }
-  }
-  while (deficit > 1e-9) {
-    let roomiest = nonzero[0];
-    for (const index of nonzero) {
-      if (heights[index] - minOf(index) > heights[roomiest] - minOf(roomiest))
-        roomiest = index;
-    }
-    const headroom = heights[roomiest] - minOf(roomiest);
-    if (headroom <= 1e-9) return { heights: proportional, gap }; // mins don't fit
-    const take = Math.min(deficit, headroom);
-    heights[roomiest] -= take;
-    deficit -= take;
-  }
-
-  // The minimums must not reorder sizes: a smaller value drawn at least as
-  // tall as a bigger one misleads more than a thin sliver does.
-  for (const a of nonzero) {
-    for (const b of nonzero) {
-      if (values[a] < values[b] && heights[a] >= heights[b] - 1e-9) {
-        return { heights: proportional, gap };
-      }
-    }
-  }
-  return { heights, gap };
 }

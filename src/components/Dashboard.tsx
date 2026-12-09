@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useDb, useReportError } from '../db/DbProvider';
 import { useDataVersion } from '../context/DataVersionContext';
 import {
@@ -15,7 +15,6 @@ import { sortDashboardCards, type CardWithCycle } from '../lib/sortCards';
 import { unpaidTotals } from '../lib/unpaidSummary';
 import { actionableCycle, cycleNeedsPayment } from '../lib/cycles';
 import { formatDateLabel, todayISO } from '../lib/dates';
-import { formatINR } from '../lib/money';
 import { cycleKey, monthlyTrends, type MonthlyTrends } from '../lib/trends';
 import { statementsToCheckByCard } from '../lib/reconcile';
 import { billsIn, billsInCopy, type BillsIn } from '../lib/billsIn';
@@ -23,7 +22,9 @@ import CardTile from './CardTile';
 import SettledCardRow from './SettledCardRow';
 import TrendsChart from './TrendsChart';
 import { useDocumentTitle } from './useDocumentTitle';
-import { XIcon } from './icons';
+import { FlagIcon, XIcon } from './icons';
+import Money from './Money';
+import { SCALLOP } from './scallop';
 import { routeHash, type View } from '../lib/route';
 import { DEMO_URL, IS_DEMO } from '../lib/sites';
 
@@ -153,21 +154,25 @@ function Dashboard({ navigate, notice }: DashboardProps) {
     // The demo fills itself with the sample card (DemoBar).
     if (IS_DEMO) return <p role="status">Loading the demo…</p>;
     return (
-      <div className="empty-state">
-        <h1>No cards yet</h1>
-        <p>
-          Import your credit-card statements to see what you owe, when it’s due,
-          and where the money went. Everything stays on this device.
-        </p>
-        <button
-          className="primary"
-          onClick={() => navigate({ name: 'import' })}
-        >
-          Import statements
-        </button>
-        <p className="empty-aside">
-          Not ready to? <a href={DEMO_URL}>See a demo with made-up data</a>.
-        </p>
+      <div className="page">
+        <header className="page-field" data-tone="brand">
+          <div className="field-body">
+            <h1>No cards yet</h1>
+            <p className="lede">
+              Import your credit card statements to see what you owe, due dates,
+              and insights. Everything stays on this device.
+            </p>
+            <div className="empty-actions">
+              <button
+                className="primary"
+                onClick={() => navigate({ name: 'import' })}
+              >
+                Import statements
+              </button>
+              <a href={DEMO_URL}>See a demo first.</a>
+            </div>
+          </div>
+        </header>
       </div>
     );
   }
@@ -188,7 +193,7 @@ function Dashboard({ navigate, notice }: DashboardProps) {
   )?.card.id;
 
   return (
-    <div>
+    <div className="page">
       {notice !== undefined && (
         <div className="notice" role="status">
           <p>{notice}</p>
@@ -210,9 +215,9 @@ function Dashboard({ navigate, notice }: DashboardProps) {
       )}
 
       {tiles.length > 0 && (
-        <ul className="card-grid">
-          {tiles.map(({ card, cycle }) => (
-            <li key={card.id}>
+        <ul className="card-grid" aria-label="Cards to pay">
+          {tiles.map(({ card, cycle }, index) => (
+            <li key={card.id} style={{ '--i': index } as CSSProperties}>
               <CardTile
                 card={card}
                 cycle={cycle}
@@ -233,10 +238,8 @@ function Dashboard({ navigate, notice }: DashboardProps) {
       )}
 
       {settled.length > 0 && (
-        <section className="settled" aria-labelledby="settled-heading">
-          <h2 id="settled-heading" className="settled-heading">
-            Nothing to pay
-          </h2>
+        <section className="panel settled" aria-labelledby="settled-heading">
+          <h2 id="settled-heading">Nothing to pay</h2>
           <ul className="settled-list">
             {settled.map(({ card, cycle }) => (
               <SettledCardRow
@@ -260,8 +263,10 @@ function Dashboard({ navigate, notice }: DashboardProps) {
   );
 }
 
-/** What you owe across all cards, and by when: the dashboard's headline.
- * Paise are drawn smaller so the rupees read first. */
+const listFormat = new Intl.ListFormat('en-US', { type: 'conjunction' });
+
+/** What you owe across all cards, and by when: the dashboard's headline,
+ * in the page's colour field. Overdue turns the field red. */
 function Headline({
   entries,
   bills,
@@ -271,18 +276,35 @@ function Headline({
   bills: BillsIn;
   today: string;
 }) {
-  const { count, total, isEstimate } = unpaidTotals(entries);
+  const { count, total } = unpaidTotals(entries);
   const copy = billsInCopy(bills, today);
-  // Separate lines, not one paragraph: each is its own update.
-  const facts = (copy.payment !== null || copy.count !== null) && (
+  // Cards whose bill is a spend figure because the statement printed no
+  // total: the headline says so by name, not with a vague "about".
+  const estimated = entries.flatMap(({ card, cycle }) =>
+    cycle !== null && cycleNeedsPayment(cycle) && cycle.totalDue === undefined
+      ? [`${card.nickname}’s`]
+      : [],
+  );
+  // One line, with the tiles' separator between the two facts.
+  const factItems = [
+    copy.payment !== null && (
+      <li key="payment">
+        {copy.payment.prefix}{' '}
+        <strong>{formatDateLabel(copy.payment.dateISO, today)}</strong>
+      </li>
+    ),
+    copy.count !== null && <li key="count">{copy.count}</li>,
+  ].filter(Boolean);
+  const facts = factItems.length > 0 && (
     <ul className="hero-facts">
-      {copy.payment !== null && (
-        <li>
-          {copy.payment.prefix}{' '}
-          <strong>{formatDateLabel(copy.payment.dateISO, today)}</strong>
-        </li>
+      {factItems.flatMap((item, index) =>
+        index === 0
+          ? [item]
+          : [
+              <li key={`sep${index}`} className="sep" aria-hidden="true" />,
+              item,
+            ],
       )}
-      {copy.count !== null && <li>{copy.count}</li>}
     </ul>
   );
   const notes = copy.nudges.length > 0 && (
@@ -310,39 +332,68 @@ function Headline({
   );
   if (count === 0) {
     return (
-      <header className="dashboard-header">
-        <h1 className="hero-amount">All caught up</h1>
-        {facts || <p className="hero-sub">No unpaid bills on any card.</p>}
-        {notes}
+      <header className="page-field" data-tone="brand">
+        <div className="field-body">
+          <h1 className="hero-title">All caught up!</h1>
+          {facts || <p className="lede">No unpaid bills on any card.</p>}
+          {notes}
+        </div>
       </header>
     );
   }
-  const formatted = total === null ? null : formatINR(total);
-  const dot = formatted?.lastIndexOf('.') ?? -1;
+  const days = copy.payment?.daysUntil;
   return (
-    <header className="dashboard-header">
-      {/* The label is part of the heading, so heading navigation reads
-          "To pay ₹9,500.00", not a bare amount. */}
-      <h1 className="hero-heading">
-        <span className="hero-label">
-          {isEstimate ? 'To pay, about' : 'To pay'}
-        </span>
-        <span className="hero-amount amount">
-          {formatted === null ? (
-            `${count} unpaid`
-          ) : dot === -1 ? (
-            formatted
+    <header
+      className="page-field"
+      data-tone={copy.payment?.overdue ? 'late' : 'brand'}
+    >
+      <div className="field-body">
+        {/* The label is part of the heading, so heading navigation reads
+            "To pay ₹9,500.00", not a bare amount. */}
+        <h1 className="hero-heading">
+          <span className="hero-label">To pay</span>
+          {total === null ? (
+            <span className="hero-amount">{count} unpaid</span>
           ) : (
-            <>
-              {formatted.slice(0, dot)}
-              <span className="paise">{formatted.slice(dot)}</span>
-            </>
+            <Money amount={total} className="hero-amount" />
           )}
-        </span>
-      </h1>
-      {facts}
-      {notes}
+        </h1>
+        {days !== undefined && days >= 0 && <DueBadge days={days} />}
+        {facts}
+        {estimated.length > 0 && (
+          <p className="estimate-flag">
+            <FlagIcon />
+            {estimated.length === 1
+              ? `Estimated: ${estimated[0]} total wasn’t found on its statement`
+              : `Estimated: ${listFormat.format(estimated)} totals weren’t found on their statements`}
+          </p>
+        )}
+        {notes}
+      </div>
     </header>
+  );
+}
+
+/** Days till the next payment, in the field's scalloped badge. */
+function DueBadge({ days }: { days: number }) {
+  return (
+    <p className="due-badge">
+      <svg viewBox="-2 -2 204 204" aria-hidden="true">
+        <path d={SCALLOP} />
+      </svg>
+      <span>
+        {days === 0 ? (
+          <>
+            <b className="word">Today</b>next payment due
+          </>
+        ) : (
+          <>
+            <b>{days}</b>
+            {days === 1 ? 'day' : 'days'} till next payment due
+          </>
+        )}
+      </span>
+    </p>
   );
 }
 

@@ -1,5 +1,7 @@
 import type { CardRecord, CycleRecord } from '../db/schema';
-import { formatINR } from '../lib/money';
+import Money from './Money';
+import CardSwatch from './CardSwatch';
+import { FlagIcon } from './icons';
 import { dueStatus } from '../lib/dueStatus';
 import { todayISO } from '../lib/dates';
 import { routeHash } from '../lib/route';
@@ -24,14 +26,9 @@ function SettledCardRow({
   const status = dueStatus(todayISO(), cycle);
   const paid = cycle.paidAt !== undefined;
   // Only a paid bill's figure is worth repeating; a ₹0 bill or a no-spend
-  // cycle already says it all in its status.
-  const amount = !paid
-    ? null
-    : cycle.totalDue !== undefined
-      ? `Bill ${formatINR(cycle.totalDue)}`
-      : cycle.spend !== undefined
-        ? `Spent ${formatINR(cycle.spend)}`
-        : null;
+  // cycle already says it all in its status. No "Bill": the amount
+  // suffices (round 2 review).
+  const amount = !paid ? undefined : (cycle.totalDue ?? cycle.spend);
 
   return (
     <li className="settled-row">
@@ -41,31 +38,35 @@ function SettledCardRow({
         className="card-open settled-name"
         href={routeHash({ name: 'card', cardId: card.id })}
       >
+        <CardSwatch card={card} />
         {card.nickname}
       </a>
-      {amount !== null && (
-        <span className="settled-amount amount">{amount}</span>
-      )}
-      <span className="status-pill" data-tone={status.tone}>
-        {status.label}
-      </span>
-      {statementsToCheck > 0 && (
-        <span className="tile-flag">
-          {statementsToCheck === 1
-            ? '1 statement to check'
-            : `${statementsToCheck} statements to check`}
+      <span className="settled-end">
+        {amount !== undefined && (
+          <Money amount={amount} className="settled-amount" />
+        )}
+        <span className="status-pill" data-tone={status.tone}>
+          {status.label}
         </span>
-      )}
-      {paid && (
-        <button
-          className="link-button"
-          data-card-action={card.id}
-          onClick={onTogglePaid}
-          aria-label={`Undo paid, ${card.nickname}`}
-        >
-          Undo
-        </button>
-      )}
+        {statementsToCheck > 0 && (
+          <span className="tile-flag">
+            <FlagIcon />
+            {statementsToCheck === 1
+              ? '1 statement needs review'
+              : `${statementsToCheck} statements need review`}
+          </span>
+        )}
+        {paid && (
+          <button
+            className="link-button"
+            data-card-action={card.id}
+            onClick={onTogglePaid}
+            aria-label={`Undo paid, ${card.nickname}`}
+          >
+            Undo
+          </button>
+        )}
+      </span>
     </li>
   );
 }

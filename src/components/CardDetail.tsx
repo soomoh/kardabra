@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDb, useReportError } from '../db/DbProvider';
 import { useDataVersion } from '../context/DataVersionContext';
 import {
@@ -10,17 +10,25 @@ import {
   deleteCardCascade,
   setPaymentOverride,
   setCardDueDay,
+  setCyclePaid,
+  getMerchantNames,
 } from '../db/db';
 import type {
   CardRecord,
   StatementRecord,
   TransactionRecord,
   CycleRecord,
+  MerchantNameRecord,
 } from '../db/schema';
 import { priorExpectedDue, type PaymentMark } from '../lib/spend';
 import { annualFeeNet } from '../lib/charges';
 import { todayISO } from '../lib/dates';
+import { actionableCycle, cycleNeedsPayment } from '../lib/cycles';
+import { dueStatus, type DueStatus } from '../lib/dueStatus';
 import CardHeader from './CardHeader';
+import CardSettings from './CardSettings';
+import Money from './Money';
+import { BackIcon, FlagIcon } from './icons';
 import StatementList from './StatementList';
 import StatementTransactions from './StatementTransactions';
 import { routeHash, type View } from '../lib/route';
@@ -39,6 +47,9 @@ function CardDetail({ cardId, navigate }: CardDetailProps) {
   const [statements, setStatements] = useState<StatementRecord[]>([]);
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [cycles, setCycles] = useState<CycleRecord[]>([]);
+  const [merchantNames, setMerchantNames] = useState<MerchantNameRecord[]>([]);
+  // A paid/unpaid write in flight: a double click must not toggle twice.
+  const toggling = useRef(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // The card was deleted (another tab) or the id is stale.
   const [missing, setMissing] = useState(false);
@@ -49,19 +60,26 @@ function CardDetail({ cardId, navigate }: CardDetailProps) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [loadedCard, loadedStatements, loadedTransactions, loadedCycles] =
-        await Promise.all([
-          getCard(db, cardId),
-          getStatementsForCard(db, cardId), // newest first
-          getTransactionsForCard(db, cardId),
-          getCyclesForCard(db, cardId),
-        ]);
+      const [
+        loadedCard,
+        loadedStatements,
+        loadedTransactions,
+        loadedCycles,
+        loadedNames,
+      ] = await Promise.all([
+        getCard(db, cardId),
+        getStatementsForCard(db, cardId), // newest first
+        getTransactionsForCard(db, cardId),
+        getCyclesForCard(db, cardId),
+        getMerchantNames(db),
+      ]);
       if (cancelled) return;
       setCard(loadedCard ?? null);
       setMissing(loadedCard === undefined);
       setStatements(loadedStatements);
       setTransactions(loadedTransactions);
       setCycles(loadedCycles);
+      setMerchantNames(loadedNames);
       // Keep the selection across a refresh while that statement still
       // exists; otherwise select the newest.
       setSelectedId((current) =>
@@ -77,23 +95,23 @@ function CardDetail({ cardId, navigate }: CardDetailProps) {
 
   const backLink = (
     <a className="back-link" href={routeHash({ name: 'dashboard' })}>
-      <span aria-hidden="true">&larr;</span> Back to dashboard
+      <BackIcon /> Back to dashboard
     </a>
   );
 
-  if (missing) {
+  if (missing || card === null) {
     return (
-      <div>
-        {backLink}
-        <p>This card isn’t on this device any more.</p>
-      </div>
-    );
-  }
-  if (card === null) {
-    return (
-      <div>
-        {backLink}
-        <p role="status">Loading…</p>
+      <div className="page">
+        <header className="page-field" data-tone="brand">
+          <div className="field-body">
+            {backLink}
+            {missing ? (
+              <h1>This card isn’t on this device any more.</h1>
+            ) : (
+              <p role="status">Loading…</p>
+            )}
+          </div>
+        </header>
       </div>
     );
   }
@@ -103,6 +121,8 @@ function CardDetail({ cardId, navigate }: CardDetailProps) {
   const selectedIndex = statements.findIndex((s) => s.id === selectedId);
   const selected = statements[selectedIndex] as StatementRecord | undefined;
   const prior = selected && statements[selectedIndex + 1]; // newest first
+  const current = actionableCycle(cycles);
+  const status = current === null ? null : dueStatus(todayISO(), current);
 
   async function saveCard(updated: CardRecord) {
     await putCard(db, updated);
@@ -127,24 +147,74 @@ function CardDetail({ cardId, navigate }: CardDetailProps) {
     bump();
   }
 
+  async function togglePaid(cycle: CycleRecord) {
+    if (toggling.current) return;
+    toggling.current = true;
+    try {
+      // An unpaid cycle is marked paid as of today; a paid one un-pays.
+      await setCyclePaid(
+        db,
+        cardId,
+        cycle.period,
+        cycle.paidAt === undefined ? todayISO() : null,
+      );
+      bump();
+    } finally {
+      toggling.current = false;
+    }
+  }
+
   return (
-    <div>
-      {backLink}
-      <CardHeader
+    <div className="page">
+      <header
+        className="page-field"
+        data-tone={status?.tone === 'overdue' ? 'late' : 'brand'}
+      >
+        <div className="field-body card-field">
+          {backLink}
+          <CardHeader
+            card={card}
+            statementCount={statements.length}
+            transactionCount={transactions.length}
+            onSave={saveCard}
+            onDelete={deleteCard}
+          />
+          <div className="card-sum">
+            {current !== null && status !== null && (
+              <CardBill cycle={current} status={status} />
+            )}
+            <span className="card-sum-actions">
+              {current !== null &&
+                (cycleNeedsPayment(current) ||
+                  current.paidAt !== undefined) && (
+                  <button
+                    className={
+                      current.paidAt === undefined ? 'primary' : undefined
+                    }
+                    onClick={() => void togglePaid(current).catch(reportError)}
+                  >
+                    {current.paidAt === undefined ? 'Mark paid' : 'Undo paid'}
+                  </button>
+                )}
+              {statements.length > 0 && (
+                <a
+                  className="button-link"
+                  href={routeHash({ name: 'insights', cardId })}
+                >
+                  Spend insights
+                </a>
+              )}
+            </span>
+          </div>
+        </div>
+      </header>
+      <CardSettings
         card={card}
-        statementCount={statements.length}
-        transactionCount={transactions.length}
         feeNet={annualFeeNet(transactions, todayISO())}
         needsDueDay={statements.some((s) => s.dueDateISO === undefined)}
         onSave={saveCard}
         onSaveDueDay={saveDueDay}
-        onDelete={deleteCard}
       />
-      {statements.length > 0 && (
-        <p className="insights-link">
-          <a href={routeHash({ name: 'insights', cardId })}>Spend insights</a>
-        </p>
-      )}
       <StatementList
         statements={statements}
         transactions={transactions}
@@ -159,6 +229,7 @@ function CardDetail({ cardId, navigate }: CardDetailProps) {
           transactions={transactions
             .filter((txn) => txn.statementId === selected.id)
             .sort((a, b) => a.dateISO.localeCompare(b.dateISO))}
+          merchantNames={merchantNames}
           cycle={cyclesByPeriod.get(selected.period)}
           priorExpectedDue={priorExpectedDue(
             selected.period,
@@ -167,6 +238,44 @@ function CardDetail({ cardId, navigate }: CardDetailProps) {
           )}
           onSetPaymentOverride={savePaymentOverride}
         />
+      )}
+    </div>
+  );
+}
+
+/** The card's current bill in its field: what to pay and by when, or that
+ * it's settled. An absent total is a spend figure, flagged as estimated. */
+function CardBill({
+  cycle,
+  status,
+}: {
+  cycle: CycleRecord;
+  status: DueStatus;
+}) {
+  const owed = cycleNeedsPayment(cycle);
+  const amount = cycle.totalDue ?? cycle.spend;
+  return (
+    <div className="card-bill">
+      {owed && amount !== undefined && (
+        <p>
+          <span className="hero-label">To pay</span>
+          <Money amount={amount} className="card-amount-big" />
+        </p>
+      )}
+      <p className="hero-facts">
+        <span>{status.label}</span>
+        {status.countdown !== undefined && (
+          <>
+            <span className="sep" aria-hidden="true" />
+            <strong>{status.countdown}</strong>
+          </>
+        )}
+      </p>
+      {owed && cycle.totalDue === undefined && cycle.spend !== undefined && (
+        <p className="estimate-flag">
+          <FlagIcon />
+          Estimated: total not found on the statement
+        </p>
       )}
     </div>
   );

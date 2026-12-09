@@ -18,6 +18,12 @@ import {
   type ThemeChoice,
 } from './lib/theme';
 import { ThemeSettingSync, ThemeToggle } from './components/ThemeToggle';
+import {
+  CardsIcon,
+  ImportIcon,
+  InsightsIcon,
+  ShieldIcon,
+} from './components/icons';
 
 function App() {
   // The URL hash is the source of truth for which view shows, so Back,
@@ -122,39 +128,32 @@ function App() {
     window.scrollTo(0, 0);
   }, [viewKey]);
 
-  // Persistent top nav: every view can always reach every page,
-  // so changing your mind mid-flow never leaves you stranded.
-  // `aria-current` marks the active view for assistive tech; CSS styles
-  // off it too, so the highlight can't disagree with what a screen
-  // reader announces.
-  const nav = (
-    <nav className="app-nav" aria-label="Main">
+  // Persistent nav: every view can always reach every page, so changing
+  // your mind mid-flow never leaves you stranded. The bar's links on wide
+  // screens, the pill nav on phones; CSS shows one. `aria-current` marks
+  // the active view, and CSS styles off it too, so the highlight can't
+  // disagree with what a screen reader announces.
+  const links = [
+    { name: 'dashboard', label: 'Dashboard', Icon: CardsIcon },
+    { name: 'insights', label: 'Insights', Icon: InsightsIcon },
+    { name: 'import', label: 'Import', Icon: ImportIcon },
+    { name: 'data', label: 'Your data', Icon: ShieldIcon },
+  ] as const;
+  // The card page belongs to the dashboard.
+  const section = view.name === 'card' ? 'dashboard' : view.name;
+  const navLinks = (withIcons: boolean) =>
+    links.map(({ name, label, Icon }) => (
       <a
-        href={routeHash({ name: 'dashboard' })}
-        aria-current={view.name === 'dashboard' ? 'page' : undefined}
+        key={name}
+        href={routeHash({ name })}
+        aria-current={
+          view.name === name ? 'page' : section === name ? 'true' : undefined
+        }
       >
-        Dashboard
+        {withIcons && <Icon />}
+        <span>{label}</span>
       </a>
-      <a
-        href={routeHash({ name: 'insights' })}
-        aria-current={view.name === 'insights' ? 'page' : undefined}
-      >
-        Insights
-      </a>
-      <a
-        href={routeHash({ name: 'import' })}
-        aria-current={view.name === 'import' ? 'page' : undefined}
-      >
-        Import
-      </a>
-      <a
-        href={routeHash({ name: 'data' })}
-        aria-current={view.name === 'data' ? 'page' : undefined}
-      >
-        Your data
-      </a>
-    </nav>
-  );
+    ));
 
   return (
     <DataVersionProvider>
@@ -166,7 +165,9 @@ function App() {
           >
             Kardabra
           </a>
-          {nav}
+          <nav className="app-nav" aria-label="Main">
+            {navLinks(false)}
+          </nav>
           <ThemeToggle choice={theme} onChange={pickTheme} />
         </header>
         {/* tabIndex -1: focusable from script (above), not in the Tab order. */}
@@ -196,6 +197,9 @@ function App() {
             )}
           </DbProvider>
         </main>
+        <nav className="pill-nav" aria-label="Main">
+          {navLinks(true)}
+        </nav>
       </div>
     </DataVersionProvider>
   );

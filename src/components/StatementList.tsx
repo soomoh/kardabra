@@ -3,17 +3,20 @@ import type {
   StatementRecord,
   TransactionRecord,
 } from '../db/schema';
-import { formatINR } from '../lib/money';
 import { billUnderpaid, priorExpectedDue, sumOfCredits } from '../lib/spend';
-import { chargeTotals } from '../lib/charges';
+import { chargeTotals, feeLine } from '../lib/charges';
 import { olderBillStatus, type OlderBillStatus } from '../lib/olderBill';
 import { statementNeedsCheck } from '../lib/reconcile';
 import { Fragment } from 'react';
 import {
   formatDateLabel,
   formatPeriodLabel,
+  periodAxisLabel,
   periodsBetween,
 } from '../lib/dates';
+import { routeHash } from '../lib/route';
+import Money from './Money';
+import { CheckIcon, FlagIcon } from './icons';
 
 interface StatementListProps {
   /** Newest first. */
@@ -25,7 +28,8 @@ interface StatementListProps {
 }
 
 /** One row per imported statement: spend (cycle.spend), due date, and the
- * soft warnings — interest already billed, last bill not fully paid. */
+ * soft warnings — interest already billed, last bill not fully paid. The
+ * month is a button that shows its transactions below. */
 function StatementList({
   statements,
   transactions,
@@ -34,8 +38,8 @@ function StatementList({
   onSelect,
 }: StatementListProps) {
   return (
-    <section>
-      <h2>Statements</h2>
+    <section className="panel" aria-labelledby="statements-heading">
+      <h2 id="statements-heading">Statements</h2>
       {statements.length === 0 ? (
         <p>No statements imported yet.</p>
       ) : (
@@ -45,7 +49,6 @@ function StatementList({
               (txn) => txn.statementId === statement.id,
             );
             const charges = chargeTotals(stmtTxns);
-            const interestAndLate = charges.interest + charges.late;
             const cycle = cyclesByPeriod.get(statement.period);
             const spend = cycle?.spend ?? 0;
             // The cycle's due date: printed, or projected from the card's
@@ -83,66 +86,82 @@ function StatementList({
                   statement.period,
                 ).reverse()
               : [];
+            const selected = statement.id === selectedId;
+            const fees = feeLine(charges.interest, charges.late);
             return (
               <Fragment key={statement.id}>
                 <li>
                   <button
                     className={
-                      statement.id === selectedId
-                        ? 'statement-row selected'
-                        : 'statement-row'
+                      selected ? 'statement-row selected' : 'statement-row'
                     }
-                    aria-current={
-                      statement.id === selectedId ? 'true' : undefined
-                    }
+                    aria-current={selected ? 'true' : undefined}
                     onClick={() => onSelect(statement.id)}
                   >
-                    <span className="statement-period">
-                      {formatPeriodLabel(statement.period)}
-                    </span>
-                    {statementNeedsCheck(
-                      statement,
-                      stmtTxns,
-                      statement.skippedRows ?? 0,
-                    ) && (
-                      <span className="badge badge-attention">
-                        Check totals
+                    <MonthBlock period={statement.period} />
+                    <span className="st-main">
+                      <span className="st-title statement-period">
+                        {formatPeriodLabel(statement.period)}
                       </span>
-                    )}
-                    <span className="muted">{statement.fileName}</span>
-                    <span>
-                      {statement.txnCount}{' '}
-                      {statement.txnCount === 1
-                        ? 'transaction'
-                        : 'transactions'}
-                    </span>
-                    <span className="amount">Spent {formatINR(spend)}</span>
-                    {interestAndLate > 0 && (
-                      <span className="charge-hint">
-                        Includes {formatINR(interestAndLate)} in interest and
-                        late fees
+                      <span className="muted">
+                        {statement.txnCount}{' '}
+                        {statement.txnCount === 1
+                          ? 'transaction'
+                          : 'transactions'}{' '}
+                        · {statement.fileName}
                       </span>
-                    )}
-                    {underpaid && (
-                      <span className="charge-hint">
-                        Payment didn&apos;t cover last month&apos;s bill, so
-                        interest may apply
+                      <span className="tags">
+                        {older !== null ? (
+                          <OlderBillBadge status={older} />
+                        ) : (
+                          dueDateISO != null && (
+                            <span className="badge badge-attention">
+                              Due {formatDateLabel(dueDateISO)}
+                            </span>
+                          )
+                        )}
+                        {statementNeedsCheck(
+                          statement,
+                          stmtTxns,
+                          statement.skippedRows ?? 0,
+                        ) && (
+                          <span className="badge badge-attention">
+                            <FlagIcon />
+                            Needs review
+                          </span>
+                        )}
                       </span>
-                    )}
-                    {older !== null ? (
-                      <OlderBillBadge status={older} />
-                    ) : (
-                      dueDateISO != null && (
-                        <span className="statement-due">
-                          Due {formatDateLabel(dueDateISO)}
+                      {fees !== null && (
+                        <span className="charge-hint">{fees}</span>
+                      )}
+                      {underpaid && (
+                        <span className="charge-hint">
+                          Payment didn’t cover last month’s bill, so interest
+                          may apply
                         </span>
-                      )
-                    )}
+                      )}
+                    </span>
+                    <span className="st-amt">
+                      <Money amount={spend} className="row-amt" />
+                      <span className="muted">spent</span>
+                    </span>
                   </button>
                 </li>
                 {missing.map((period) => (
                   <li key={period} className="statement-gap">
-                    {formatPeriodLabel(period)}: no statement imported
+                    <MonthBlock period={period} />
+                    <span className="st-main">
+                      <span className="st-title">
+                        {formatPeriodLabel(period)}
+                      </span>
+                      <span className="muted">No statement imported</span>
+                    </span>
+                    <a
+                      className="link-button"
+                      href={routeHash({ name: 'import' })}
+                    >
+                      Import
+                    </a>
                   </li>
                 ))}
               </Fragment>
@@ -154,20 +173,36 @@ function StatementList({
   );
 }
 
+/** The month as a block: its short name big, the year under it. */
+function MonthBlock({ period }: { period: string }) {
+  const { month, year } = periodAxisLabel(period);
+  return (
+    <span className="st-month" aria-hidden="true">
+      <b>{month}</b>
+      {year}
+    </span>
+  );
+}
+
 /** An older bill's payment, in words that claim no more than is known. */
 function OlderBillBadge({ status }: { status: OlderBillStatus }) {
   switch (status.kind) {
     case 'marked-paid':
-      return <span className="badge">Marked paid</span>;
+      return (
+        <span className="status-pill" data-tone="paid">
+          Marked paid
+        </span>
+      );
     case 'covered':
       return (
-        <span className="badge">
+        <span className="status-pill" data-tone="paid">
+          <CheckIcon />
           Covered in the {formatPeriodLabel(status.by)} statement
         </span>
       );
     case 'not-covered':
       return (
-        <span className="badge badge-attention">
+        <span className="status-pill" data-tone="overdue">
           Not fully covered in the {formatPeriodLabel(status.by)} statement
         </span>
       );

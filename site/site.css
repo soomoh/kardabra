@@ -3,7 +3,7 @@
  * and fonts are the app's own (src/tokens.css); no value is set here that
  * the brand doesn't name. The CSP allows no inline style, so share-bar
  * widths are classes. */
-@import '../src/tokens.css';
+@import './tokens.css';
 
 *,
 *::before,

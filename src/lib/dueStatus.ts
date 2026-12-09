@@ -9,8 +9,8 @@ import { daysBetweenISO, formatDateLabel } from './dates';
 import { cycleNeedsPayment, type PaymentFacts } from './cycles';
 import { plural } from './plural';
 
-/** An unpaid bill this many days from its due date shows a countdown. */
-const COUNTDOWN_DAYS = 7;
+/** An unpaid bill this many days from its due date is due soon. */
+const SOON_DAYS = 7;
 
 export type DueTone = 'paid' | 'ok' | 'soon' | 'overdue' | 'unknown';
 
@@ -20,7 +20,7 @@ export interface DueStatus {
   /** The due date is more than 30 days gone: a newer statement is likely
    * missing, so the tile offers Import beside the label. */
   stale?: true;
-  /** "5 days left": set only in the last week before the due date. */
+  /** "5 days left": set for every unpaid bill with a due date ahead. */
   countdown?: string;
 }
 
@@ -82,15 +82,11 @@ export function dueStatus(todayISO: string, cycle: DueFacts): DueStatus {
     return { label: 'Pay today', tone: 'soon' };
   }
   // "Before", not "due": a payment can take a day to reach the bank, so
-  // the wording errs early. The countdown appears only in the last week,
-  // when the urgency is worth the mental math it saves.
-  const label = `Pay before ${formatDateLabel(cycle.dueDateISO, todayISO)}`;
-  if (daysUntilDue <= COUNTDOWN_DAYS) {
-    return {
-      label,
-      tone: 'soon',
-      countdown: `${plural(daysUntilDue, 'day')} left`,
-    };
-  }
-  return { label, tone: 'ok' };
+  // the wording errs early. Every unpaid tile counts the days (round 2
+  // review): colour no longer says how soon, so the words do.
+  return {
+    label: `Pay before ${formatDateLabel(cycle.dueDateISO, todayISO)}`,
+    tone: daysUntilDue <= SOON_DAYS ? 'soon' : 'ok',
+    countdown: `${plural(daysUntilDue, 'day')} left`,
+  };
 }

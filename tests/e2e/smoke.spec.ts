@@ -58,7 +58,7 @@ test('card page: statements, transactions, fix payment, rename, fee', async ({
   await expect(
     page.getByRole('heading', { name: 'Transactions' }),
   ).toBeVisible();
-  const rows = page.locator('.txn-table tbody tr');
+  const rows = page.locator('.ledger-row');
   await expect(rows.first()).toBeVisible();
 
   // This fixture doesn't label its payment, so Kardabra's guess is offered
@@ -331,7 +331,7 @@ test('a paid card steps back into the settled list, and Undo brings it back', as
   await expect(page.locator('.card-tile')).toHaveCount(0);
   const row = page.locator('.settled-row');
   await expect(row).toContainText('Paid ✓');
-  await expect(row).toContainText('Bill ₹12,345.67');
+  await expect(row).toContainText('₹12,345.67');
   // Focus follows the card to its new place, not lost to the page.
   await expect(
     page.getByRole('button', { name: 'Undo paid, Card ····4321' }),
@@ -458,7 +458,7 @@ test('chart: a whole month column opens its breakdown, by tap, hover or keyboard
   await expect(tooltip).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(tooltip).toHaveCount(0);
-  await page.getByRole('button', { name: 'View as table' }).focus();
+  await page.getByRole('button', { name: 'Table', exact: true }).focus();
   await page.keyboard.press('Tab'); // onto the month column
   await expect(tooltip).toBeVisible();
 
@@ -501,8 +501,8 @@ test('a missing month is shown, and an older bill claims only what is known', as
   await page.getByRole('button', { name: 'Import 2 statements' }).click();
   await page.locator('.card-tile').first().click();
 
-  await expect(page.locator('.statement-gap')).toHaveText(
-    'Sep 2025: no statement imported',
+  await expect(page.locator('.statement-gap')).toContainText(
+    'Sep 2025No statement imported',
   );
   await expect(
     // September would have shown August's payment: so it's unknown.
@@ -563,7 +563,7 @@ test('Back, Forward and refresh keep the page; unknown routes show the dashboard
   // Deleting a card replaces its history entry: Back skips the deleted page.
   await page.goto(cardUrl);
   await page.getByRole('button', { name: 'Delete card' }).click();
-  await page.getByRole('button', { name: 'Delete permanently' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page).toHaveURL(/#\/$/);
   await page.goBack();
   await expect(page).toHaveURL(/#\/card\/gone$/);
@@ -585,8 +585,11 @@ test('theme: choice applies at once, survives reload, and is kept in the setting
   await page.getByTitle('Dark').click();
   await expect(html).toHaveAttribute('data-theme', 'dark');
   const paper = () =>
-    page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(await paper()).toBe('rgb(19, 42, 32)');
+    page.evaluate(
+      () => getComputedStyle(document.documentElement).backgroundColor,
+    );
+  // The dark page ground (--sc-lowest).
+  expect(await paper()).toBe('rgb(10, 14, 22)');
 
   // Applied by index.html alone, before any app code (no flash): with the
   // app's entry module blocked, the page still comes up dark.

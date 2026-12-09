@@ -13,6 +13,7 @@
  */
 
 import type { StatementSummary } from '../parser';
+import { formatINR } from './money';
 
 export type Reconciliation =
   | { status: 'unknown' }
@@ -125,4 +126,34 @@ export function statementsToCheckByCard(
     }
   }
   return counts;
+}
+
+/** What to tell the user about a statement's totals and skipped rows, one
+ * line each; none when all is well. Skipped rows already say what went
+ * missing, so the guess at which side is off shows only without them
+ * (round 2 review). */
+export function totalsWarningLines(
+  result: Reconciliation,
+  skippedRows: number,
+): string[] {
+  const lines: string[] = [];
+  if (result.status === 'mismatch') {
+    const side =
+      skippedRows > 0
+        ? ''
+        : result.likely === 'debits'
+          ? ' Some purchases may be missing or misread.'
+          : result.likely === 'credits'
+            ? ' Some payments or refunds may be missing or misread.'
+            : ' Some rows may be missing or misread.';
+    lines.push(
+      `Totals don’t add up: the statement says ${formatINR(result.expectedClosing)} is owed, the rows found add up to ${formatINR(result.computedClosing)}.${side}`,
+    );
+  }
+  if (skippedRows > 0) {
+    lines.push(
+      `${skippedRows} row${skippedRows === 1 ? ' was' : 's were'} skipped because ${skippedRows === 1 ? 'its' : 'their'} date couldn’t be read.`,
+    );
+  }
+  return lines;
 }

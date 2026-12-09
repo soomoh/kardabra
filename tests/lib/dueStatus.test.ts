@@ -89,10 +89,11 @@ describe('dueStatus', () => {
     });
   });
 
-  it('boundary: 8 days out shows only the date, calmly', () => {
+  it('boundary: 8 days out is not yet soon, and still counts the days', () => {
     expect(dueStatus(TODAY, { dueDateISO: '2025-11-18' })).toEqual({
       label: 'Pay before 18 Nov',
       tone: 'ok',
+      countdown: '8 days left',
     });
   });
 
@@ -100,6 +101,7 @@ describe('dueStatus', () => {
     expect(dueStatus('2025-12-20', { dueDateISO: '2026-01-05' })).toEqual({
       label: 'Pay before 5 Jan 2026',
       tone: 'ok',
+      countdown: '16 days left',
     });
   });
 });

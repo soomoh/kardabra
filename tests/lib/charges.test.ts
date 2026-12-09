@@ -5,6 +5,7 @@ import {
   annualFeeNet,
   autoFeeLabel,
   feeDiscrepancyNote,
+  feeLine,
 } from '../../src/lib/charges';
 
 describe('autoFeeLabel', () => {
@@ -221,5 +222,16 @@ describe('annualFeeNet — trailing 365-day window', () => {
         todayISO,
       ),
     ).toBe(0);
+  });
+});
+
+describe('feeLine', () => {
+  it('names interest and late fees apart, so an EMI’s interest isn’t a penalty', () => {
+    expect(feeLine(412, 0)).toBe('Includes ₹412.00 in interest');
+    expect(feeLine(0, 500)).toBe('Includes ₹500.00 in late fees');
+    expect(feeLine(412, 500)).toBe(
+      'Includes ₹412.00 in interest and ₹500.00 in late fees',
+    );
+    expect(feeLine(0, 0)).toBeNull();
   });
 });

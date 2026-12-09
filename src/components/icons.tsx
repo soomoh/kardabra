@@ -89,3 +89,80 @@ export function MoonIcon() {
     </Outline>
   );
 }
+
+/** The pill nav's icons: drawn at 20px, a touch lighter than the 15px set. */
+function NavOutline({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={20}
+      height={20}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function CardsIcon() {
+  return (
+    <NavOutline>
+      <rect x="3" y="6" width="18" height="13" rx="3" />
+      <path d="M3 10h18" />
+    </NavOutline>
+  );
+}
+
+export function InsightsIcon() {
+  return (
+    <NavOutline>
+      <path d="M5 19V12M10 19V6M15 19v-4M20 19V9" />
+    </NavOutline>
+  );
+}
+
+export function ImportIcon() {
+  return (
+    <NavOutline>
+      <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+    </NavOutline>
+  );
+}
+
+export function ShieldIcon() {
+  return (
+    <NavOutline>
+      <path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" />
+    </NavOutline>
+  );
+}
+
+/** "Needs review" and other flags: one icon, so the meaning reads at a glance. */
+export function FlagIcon() {
+  return (
+    <Outline size={14}>
+      <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
+    </Outline>
+  );
+}
+
+export function CheckIcon() {
+  return (
+    <Outline size={14}>
+      <path d="M5 12l5 5 9-10" />
+    </Outline>
+  );
+}
+
+export function BackIcon() {
+  return (
+    <Outline size={18}>
+      <path d="M15 5l-7 7 7 7" />
+    </Outline>
+  );
+}

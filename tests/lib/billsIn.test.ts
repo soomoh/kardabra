@@ -132,7 +132,12 @@ describe("billsIn: counts the calendar month's bills", () => {
       ['E', '2025-11-25'],
     ]);
     expect(billsInCopy(result, '2025-11-16')).toEqual({
-      payment: { prefix: 'Next payment before', dateISO: '2025-11-23' },
+      payment: {
+        prefix: 'Next payment before',
+        dateISO: '2025-11-23',
+        daysUntil: 7,
+        overdue: false,
+      },
       count: '3 of 5 November bills are in',
       nudges: [],
     });
@@ -148,6 +153,8 @@ describe("billsIn: counts the calendar month's bills", () => {
     expect(copy.payment).toEqual({
       prefix: 'Next payment before',
       dateISO: '2025-11-23',
+      daysUntil: 7,
+      overdue: false,
     });
   });
 
@@ -157,7 +164,12 @@ describe("billsIn: counts the calendar month's bills", () => {
       '2025-11-21',
     );
     expect(copy).toEqual({
-      payment: { prefix: 'Next payment before', dateISO: '2025-11-23' },
+      payment: {
+        prefix: 'Next payment before',
+        dateISO: '2025-11-23',
+        daysUntil: 2,
+        overdue: false,
+      },
       count: 'All 5 November bills are in',
       nudges: [],
     });
@@ -170,7 +182,12 @@ describe("billsIn: counts the calendar month's bills", () => {
     expect(result.inCount).toBe(5);
     expect(result.awaited).toEqual([]);
     expect(billsInCopy(result, '2025-11-21')).toEqual({
-      payment: { prefix: 'Next payment before', dateISO: '2025-11-30' },
+      payment: {
+        prefix: 'Next payment before',
+        dateISO: '2025-11-30',
+        daysUntil: 9,
+        overdue: false,
+      },
       count: 'All 5 November bills are in',
       nudges: [],
     });
@@ -214,7 +231,12 @@ describe("billsIn: counts the calendar month's bills", () => {
     );
     expect(result).toMatchObject({ inCount: 0, cardCount: 5 });
     expect(billsInCopy(result, '2025-12-02')).toEqual({
-      payment: { prefix: 'Next payment before', dateISO: '2025-12-05' },
+      payment: {
+        prefix: 'Next payment before',
+        dateISO: '2025-12-05',
+        daysUntil: 3,
+        overdue: false,
+      },
       count: '0 of 5 December bills are in',
       nudges: [],
     });
@@ -375,7 +397,12 @@ describe('billsInCopy: payment due wording', () => {
 
   it('one card: no count; due today is still "next payment before"', () => {
     expect(one('2025-10-23', '2025-10-23')).toEqual({
-      payment: { prefix: 'Next payment before', dateISO: '2025-10-23' },
+      payment: {
+        prefix: 'Next payment before',
+        dateISO: '2025-10-23',
+        daysUntil: 0,
+        overdue: false,
+      },
       count: null,
       nudges: [],
     });
@@ -385,6 +412,8 @@ describe('billsInCopy: payment due wording', () => {
     expect(one('2025-10-23', '2025-10-30').payment).toEqual({
       prefix: 'Payment overdue since',
       dateISO: '2025-10-23',
+      daysUntil: -7,
+      overdue: true,
     });
   });
 

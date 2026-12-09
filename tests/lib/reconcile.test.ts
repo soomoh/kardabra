@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { reconcile, statementNeedsCheck } from '../../src/lib/reconcile';
+import {
+  reconcile,
+  statementNeedsCheck,
+  totalsWarningLines,
+} from '../../src/lib/reconcile';
 
 const debit = (n: number) => ({ amount: -n });
 const credit = (n: number) => ({ amount: n });
@@ -151,5 +155,34 @@ describe('statementNeedsCheck', () => {
   });
   it('nothing to check against is not a flag', () => {
     expect(statementNeedsCheck({}, [{ amount: -100 }], 0)).toBe(false);
+  });
+});
+
+describe('totalsWarningLines', () => {
+  const mismatch = {
+    status: 'mismatch' as const,
+    expectedClosing: 12610,
+    computedClosing: 11410,
+    likely: 'debits' as const,
+  };
+
+  it('guesses which side is off when nothing explains the gap', () => {
+    expect(totalsWarningLines(mismatch, 0)).toEqual([
+      'Totals don’t add up: the statement says ₹12,610.00 is owed, the rows found add up to ₹11,410.00. Some purchases may be missing or misread.',
+    ]);
+  });
+
+  it('drops the guess when skipped rows explain it', () => {
+    expect(totalsWarningLines(mismatch, 2)).toEqual([
+      'Totals don’t add up: the statement says ₹12,610.00 is owed, the rows found add up to ₹11,410.00.',
+      '2 rows were skipped because their date couldn’t be read.',
+    ]);
+  });
+
+  it('says nothing when the totals add up and nothing was skipped', () => {
+    expect(totalsWarningLines({ status: 'ok' }, 0)).toEqual([]);
+    expect(totalsWarningLines({ status: 'unknown' }, 1)).toEqual([
+      '1 row was skipped because its date couldn’t be read.',
+    ]);
   });
 });
