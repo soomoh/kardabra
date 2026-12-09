@@ -9,6 +9,7 @@ export default tseslint.config(
       'dist-sites/**',
       '.wrangler/**',
       'spike/**', // untracked local experiments (gitignored)
+      'docs/reports/**', // local mockups and reports (gitignored)
       '**/node_modules/**',
     ],
   },

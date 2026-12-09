@@ -23,7 +23,8 @@
     "format:check": "prettier --check .",
     "anonymize": "node scripts/anonymize.mjs",
     "test:e2e": "playwright test",
-    "deploy": "node scripts/deploy.ts"
+    "deploy": "node scripts/deploy.ts",
+    "deploy:setup": "bash scripts/deploy-setup.sh"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",

@@ -2,26 +2,26 @@
  * Uploads the three sites to Cloudflare Pages: `npm run deploy`.
  *
  * Refuses, before uploading anything, when the Cloudflare credentials are
- * missing from the environment, when the branch isn't main, when the
+ * missing or unsafe (see below), when the branch isn't main, when the
  * working tree has uncommitted or untracked files before or after the
  * checks (what ships must be a commit), or when any check fails:
  * format, lint, unit tests, browser tests, then the sites build and its
  * header check (scripts/sites.ts).
  *
- * Credentials come only from the environment, never a file in the repo:
+ * Credentials come from the environment or a private file outside the repo
+ * (scripts/deployCredentials.ts; `npm run deploy:setup` writes it once):
  *   CLOUDFLARE_API_TOKEN   an API token scoped to "Cloudflare Pages: Edit"
  *   CLOUDFLARE_ACCOUNT_ID  the account that owns the three Pages projects
  */
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { CREDENTIALS, loadCredentials } from './deployCredentials.ts';
 import { OUT, SITES } from './sites.ts';
 
 function refuse(reason: string): never {
   console.error(`deploy: ${reason}\nNothing was uploaded.`);
   process.exit(1);
 }
-
-const CREDENTIALS = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'];
 
 // Only wrangler gets the token: the checks run every dev dependency and
 // plugin, none of which has any business reading it.
@@ -46,11 +46,9 @@ function refuseIfDirty(when: string): void {
   }
 }
 
-for (const name of CREDENTIALS) {
-  if (!process.env[name]) {
-    refuse(`${name} is not set. Export it in this shell first.`);
-  }
-}
+const loaded = loadCredentials(process.env);
+if ('problem' in loaded) refuse(loaded.problem);
+const { credentials } = loaded;
 
 // Every upload is a production deploy (`--branch main` below).
 const branch = git('branch', '--show-current');
@@ -103,7 +101,11 @@ for (const site of SITES) {
       {
         stdio: 'inherit',
         // Wrangler reports usage to Cloudflare unless told not to.
-        env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
+        env: {
+          ...process.env,
+          ...credentials,
+          WRANGLER_SEND_METRICS: 'false',
+        },
       },
     );
   } catch {
