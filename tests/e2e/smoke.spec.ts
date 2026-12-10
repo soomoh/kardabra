@@ -416,20 +416,56 @@ test('chart: a whole month column opens its breakdown, by tap, hover or keyboard
   await page.keyboard.press('Tab'); // onto the month column
   await expect(tooltip).toBeVisible();
 
-  // Hover: the breakdown can itself be hovered (WCAG 1.4.13), and goes
-  // once the mouse leaves both it and its month.
+  // Hover: shows while the mouse is on the month, goes once it leaves.
   await page.keyboard.press('Escape');
   await expect(tooltip).toHaveCount(0);
   const x = box.x + box.width / 2;
   await page.mouse.move(0, 0); // the earlier click left it in the column
   await page.mouse.move(x, box.y + box.height - 5, { steps: 5 });
   await expect(tooltip).toBeVisible();
-  await expect(tooltip).toHaveCSS('pointer-events', 'auto');
-  const tip = (await tooltip.boundingBox())!;
-  await page.mouse.move(x, tip.y + tip.height / 2, { steps: 10 });
-  await expect(tooltip).toBeVisible();
   await page.mouse.move(0, 0, { steps: 5 });
   await expect(tooltip).toHaveCount(0);
+});
+
+test('hovering on to the next month shows its breakdown', async ({ page }) => {
+  // Three months in a row: a month's breakdown opens to its right, over
+  // the next month's column (the last month's opens to its left).
+  // Transaction dates first, so a shifted statement date isn't shifted again.
+  const monthsBack = (n: number) => {
+    const mm = (m: number) => String(m - n).padStart(2, '0');
+    return hdfcRows.map((row) =>
+      row.map((cell) =>
+        cell
+          .replace('/09/2025', `/${mm(9)}/2025`)
+          .replace('13/10/2025', `13/${mm(10)}/2025`)
+          .replace('02/11/2025', `02/${mm(11)}/2025`),
+      ),
+    );
+  };
+  await page.goto('/#/import');
+  await page
+    .locator('#statement-file-input')
+    .setInputFiles([
+      pdfUpload('hdfc_oct.pdf', hdfcRows),
+      pdfUpload('hdfc_sep.pdf', monthsBack(1)),
+      pdfUpload('hdfc_aug.pdf', monthsBack(2)),
+    ]);
+  await page.getByRole('button', { name: 'Import 3 statements' }).click();
+  const months = page.locator('.trends-hit');
+  await expect(months).toHaveCount(3);
+  await months.last().scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0); // off the chart: the Import click left it there
+  const title = page.locator('.trends-tooltip-title');
+  for (const [i, name] of [
+    [0, 'Aug 2025'],
+    [1, 'Sep 2025'],
+    [2, 'Oct 2025'],
+  ] as const) {
+    const box = (await months.nth(i).boundingBox())!;
+    // Along the top, where the breakdown opens.
+    await page.mouse.move(box.x + box.width / 2, box.y + 30, { steps: 5 });
+    await expect(title).toHaveText(name);
+  }
 });
 
 test('a missing month is shown, and an older bill claims only what is known', async ({

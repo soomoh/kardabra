@@ -193,6 +193,60 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await shot(page, 'demo-import');
       });
 
+      test('due badge', async ({ page }) => {
+        // hdfcRows is due 2 Nov 2025: five days out, tomorrow, and today.
+        await page.clock.setFixedTime(new Date('2025-10-28T10:00:00'));
+        await page.goto('/#/import');
+        await page
+          .locator('#statement-file-input')
+          .setInputFiles([pdfUpload('hdfc_style.pdf', hdfcRows)]);
+        await page.getByRole('button', { name: 'Import 1 statement' }).click();
+        await expect(page.locator('.card-grid')).toBeVisible();
+        const badge = page.locator('.due-badge');
+        for (const [day, name] of [
+          ['28', 'days'],
+          ['01', 'tomorrow'],
+          ['02', 'today'],
+        ] as const) {
+          const month = day === '28' ? '10' : '11';
+          await page.clock.setFixedTime(
+            new Date(`2025-${month}-${day}T10:00:00`),
+          );
+          await page.reload();
+          await expect(badge).toBeVisible();
+          await page.waitForFunction(() =>
+            document.getAnimations().every((a) => a.playState !== 'running'),
+          );
+          // Caption, figure and unit each stay on one line, inside the
+          // scallop: a wrapped word doubles its line's height.
+          const parts = await badge
+            .locator('.due-badge-text > *')
+            .evaluateAll((els) =>
+              els.map((el) => {
+                const box = el.getBoundingClientRect();
+                const style = getComputedStyle(el);
+                const line =
+                  parseFloat(style.lineHeight) ||
+                  parseFloat(style.fontSize) * 1.2;
+                return { text: el.textContent, height: box.height, line };
+              }),
+            );
+          for (const part of parts)
+            expect(part.height, `${name}: "${part.text}" wrapped`).toBeLessThan(
+              part.line * 1.5,
+            );
+          const outer = (await badge.boundingBox())!;
+          const text = (await badge.locator('.due-badge-text').boundingBox())!;
+          expect(text.x, `${name}: text outside the badge`).toBeGreaterThan(
+            outer.x,
+          );
+          expect(text.x + text.width).toBeLessThan(outer.x + outer.width);
+          await badge.screenshot({
+            path: test.info().outputPath(`badge-${name}.png`),
+          });
+        }
+      });
+
       test('insights', async ({ page }) => {
         await page.clock.setFixedTime(new Date('2025-10-20T10:00:00'));
         await page.goto('/#/import');

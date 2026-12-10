@@ -714,19 +714,26 @@ input[type='number']::-webkit-inner-spin-button {
   fill: var(--primary);
   animation: turn var(--spatial-slow-ms) var(--spatial-slow) 1200ms both;
 }
-.due-badge span {
+.due-badge-text {
   position: relative;
   display: grid;
-  max-width: 11ch;
+  justify-items: center;
+  max-width: 80%;
   font-size: 0.8125rem;
   font-weight: 650;
   line-height: 1.2;
 }
-.due-badge b {
-  font: 800 3rem / 1 var(--font-head);
+.due-badge-text > * {
+  white-space: nowrap;
 }
+.due-badge b {
+  margin-block: 2px;
+  font: 800 3rem / 1 var(--font-head);
+  white-space: nowrap;
+}
+/* Sized so the longest word ("Tomorrow") fits on one line inside the scallop. */
 .due-badge b.word {
-  font-size: 2rem;
+  font-size: 1.375rem;
 }
 @keyframes turn {
   from {
@@ -755,7 +762,10 @@ input[type='number']::-webkit-inner-spin-button {
   .due-badge b {
     font-size: 2.25rem;
   }
-  .due-badge span {
+  .due-badge b.word {
+    font-size: 1.125rem;
+  }
+  .due-badge-text {
     font-size: 0.6875rem;
   }
   .hero-amount {
@@ -2014,7 +2024,7 @@ div.cost-row > span:first-child {
   white-space: nowrap;
 }
 
-/* ---------- Spend trends: smooth lines, round joins, a soft wash ---------- */
+/* ---------- Spend trends: a pill per card, stacked by month ---------- */
 
 .trends-section {
   position: relative;
@@ -2072,10 +2082,16 @@ div.cost-row > span:first-child {
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
-.dash-key {
-  width: 22px;
-  border-top: 3px dashed var(--ink-2);
-  border-radius: 2px;
+.legend-swatch.hatch {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--swatch) 0 2px,
+    var(--panel) 2px 4px
+  );
+  box-shadow: inset 0 0 0 1.5px var(--swatch);
+}
+.legend-key .legend-swatch.hatch {
+  --swatch: var(--ink-2);
 }
 .trends-chart-scroll {
   overflow-x: auto;
@@ -2101,29 +2117,18 @@ div.cost-row > span:first-child {
 .trends-band {
   fill: var(--inset);
 }
-.trends-area {
+.trends-segment {
   fill: var(--cc);
-  opacity: 0.06;
 }
-.trends-line {
-  fill: none;
+.trends-segment.unpaid {
   stroke: var(--cc);
-  stroke-width: 3.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke-width: 2; /* HATCH_STROKE in TrendsChart.tsx */
 }
-.trends-line.dash {
-  stroke-dasharray: 2 8;
-}
-.trends-dot {
-  fill: var(--cc);
-  stroke: var(--panel);
-  stroke-width: 2.5;
-}
-.trends-dot.open {
+.hatch-ground {
   fill: var(--panel);
-  stroke: var(--cc);
-  stroke-width: 3;
+}
+.hatch-stripe {
+  fill: var(--cc);
 }
 .trends-hit {
   cursor: pointer;
@@ -2133,26 +2138,19 @@ div.cost-row > span:first-child {
   stroke: var(--primary-ink);
   stroke-width: 3;
 }
-@media (max-width: 720px) {
-  .trends-line {
-    stroke-width: 3;
-  }
-}
-/* The lines draw themselves in once, after the field has landed. */
+/* The months rise from the baseline one after another, after the field
+   has landed. */
 @media (prefers-reduced-motion: no-preference) {
-  .trends-line:not(.dash) {
-    stroke-dasharray: 2400;
-    animation: trace 1.4s var(--effects) 300ms both;
-  }
-  .trends-line.dash,
-  .trends-dot,
-  .trends-area {
-    animation: fade 400ms var(--effects) 1.1s both;
+  .trends-bar {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: grow-y var(--spatial-slow-ms) var(--spatial-slow)
+      calc(300ms + var(--i) * 70ms) both;
   }
 }
-@keyframes trace {
+@keyframes grow-y {
   from {
-    stroke-dashoffset: 2400;
+    transform: scaleY(0);
   }
 }
 
@@ -2169,9 +2167,6 @@ div.cost-row > span:first-child {
   color: var(--ink);
   font-size: var(--text-sm);
   pointer-events: none;
-}
-.trends-tooltip.is-hoverable {
-  pointer-events: auto;
 }
 .trends-tooltip-title {
   font: 700 var(--text-base) var(--font-head);

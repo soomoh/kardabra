@@ -1,31 +1,32 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 import type { CSSProperties } from 'react';
 import type { MonthlyTrends, TrendSeries } from '../lib/trends';
-import { visibleMonthTotals } from '../lib/trends';
-import { knownRuns, smoothPieces } from '../lib/lineChart';
+import { allocateSegmentHeights, visibleMonthTotals } from '../lib/trends';
 import { cardColourVar } from '../lib/cardColour';
 import { formatINR, formatINRCompact } from '../lib/money';
 import { formatPeriodLabel, periodAxisLabel } from '../lib/dates';
 
 /**
- * Hand-rolled SVG line chart, no charting library: six months and a few
+ * Hand-rolled SVG stacked chart, no charting library: six months and a few
  * cards are small enough that a library would cost more in bundle size and
  * API-learning than it saves. Every number comes pre-computed from
- * lib/trends.ts's monthlyTrends; the geometry with real failure modes (a
- * line breaking at an unknown month, a curve that must not dip under ₹0)
- * is lib/lineChart.ts. This file turns numbers into SVG coordinates and
+ * lib/trends.ts's monthlyTrends; the geometry with real failure modes
+ * (segment heights that stay honest) is lib/trends.ts's
+ * allocateSegmentHeights. This file turns numbers into SVG coordinates and
  * handles hover, toggle and table-view state.
  *
- * Look (DESIGN.md): one smooth line per card in the card's colour, round
- * joins, a faint wash under each; the line into a month whose bill is
- * still unpaid is dashed and its dot open. Card colours repeat past four,
- * which is one reason the table view is not optional.
+ * Look (DESIGN.md): one column per month, a pill per card in the card's
+ * colour with gaps between, as Insights' card split; a card whose bill for
+ * that month is still unpaid is hatched. Lines tangled as cards grew; a
+ * stack keeps each month one shape. Card colours repeat past four, which
+ * is one reason the table view is not optional.
  */
 
 interface TrendsChartProps {
@@ -47,6 +48,15 @@ const MARGIN_TOP = 20;
 const MARGIN_BOTTOM = 44; // month label + the year under it
 const GRIDLINE_COUNT = 3; // 4 lines: 0, 1/3, 2/3 and the top value
 const BAND_INSET = 6; // px each side of a month's hover band
+const BAR_WIDTH_RATIO = 0.5; // of a month's slot
+const MAX_BAR_WIDTH = 40; // px: pills, not slabs, on a wide screen
+const SEGMENT_GAP = 4; // px between a month's pills
+const HATCH_STROKE = 2; // px outline around an unpaid (hatched) pill
+// Visibility floors, small so they don't distort sizes: a ₹500 spend must
+// not look like a ₹3,000 one. allocateSegmentHeights applies them only
+// when the size order survives. A hatched pill needs room for its outline.
+const MIN_SEGMENT_PX = 4;
+const MIN_HATCHED_PX = 6;
 
 /** The smallest "nice" (1/2/5 * 10^n) ceiling for `max`, used as the top
  * gridline so the four gridlines land on round numbers instead of
@@ -84,8 +94,9 @@ function TrendsChart({ trends }: TrendsChartProps) {
   const [tooltip, setTooltip] = useState<Tooltip | null>(null);
   const containerRef = useRef<HTMLElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
+  const hatchPrefix = useId();
   // The breakdown sits beside its month's column, never over it: a box
-  // above a tall line would cover the column's own tap target. Right of
+  // above a tall bar would cover the column's own tap target. Right of
   // the column when it fits in the panel, else left; measured after
   // render, since its width depends on the names.
   useLayoutEffect(() => {
@@ -120,9 +131,9 @@ function TrendsChart({ trends }: TrendsChartProps) {
       window.removeEventListener('pointerdown', onPointerDown);
     };
   }, [tooltip]);
-  // A hover breakdown can itself be hovered (WCAG 1.4.13): leaving the
-  // month or the box closes it only after a moment, and entering either
-  // cancels that — so the mouse can cross the gap between them.
+  // Leaving a month closes its hover breakdown only after a moment, and
+  // entering another cancels that, so crossing the gap between months
+  // doesn't flicker.
   const hoverClose = useRef<number | null>(null);
   function cancelHoverClose() {
     if (hoverClose.current !== null) clearTimeout(hoverClose.current);
@@ -166,14 +177,12 @@ function TrendsChart({ trends }: TrendsChartProps) {
   }
 
   // Recomputed on every toggle, not stored: a card toggled off leaves the
-  // chart and the scale, so the remaining lines fill the height.
+  // chart and the scale, so the remaining bars fill the height.
   const visibleSeries = trends.series.filter(
     (s) => s.cardId === null || !excludedCardIds.has(s.cardId),
   );
   const monthTotals = visibleMonthTotals(trends.series, excludedCardIds);
-  const chartMax = niceCeiling(
-    Math.max(0, ...visibleSeries.flatMap((series) => series.values)),
-  );
+  const chartMax = niceCeiling(Math.max(0, ...monthTotals));
 
   const phone = svgWidth < PHONE_BELOW;
   const height = phone ? PHONE_CHART_HEIGHT : CHART_HEIGHT;
@@ -181,15 +190,11 @@ function TrendsChart({ trends }: TrendsChartProps) {
   const plotHeight = height - MARGIN_TOP - MARGIN_BOTTOM;
   const chartBottom = MARGIN_TOP + plotHeight;
   const months = trends.periods.length;
-  // One month: its point sits in the middle, with no line to draw.
-  const step = months > 1 ? (svgWidth - left - MARGIN_RIGHT) / (months - 1) : 0;
-  const xFor = (index: number) =>
-    months > 1 ? left + step * index : (left + svgWidth - MARGIN_RIGHT) / 2;
+  const slot = (svgWidth - left - MARGIN_RIGHT) / months;
+  const xFor = (index: number) => left + slot * (index + 0.5);
   const yFor = (value: number) => chartBottom - (value / chartMax) * plotHeight;
-  const bandWidth = Math.max(
-    24,
-    (months > 1 ? step : svgWidth - left) - 2 * BAND_INSET,
-  );
+  const bandWidth = Math.max(24, slot - 2 * BAND_INSET);
+  const barWidth = Math.min(MAX_BAR_WIDTH, slot * BAR_WIDTH_RATIO);
 
   /** Show a month's breakdown, beside its column. A whole
    * month column is the target, easy to hit with a finger, and one tab
@@ -233,53 +238,71 @@ function TrendsChart({ trends }: TrendsChartProps) {
   });
   const anyUnpaid = visibleSeries.some((s) => s.unpaid.some(Boolean));
 
-  /** One card's line: a solid path per run of known months, the piece into
-   * an unpaid month dashed, a dot on every known month (open when
-   * unpaid), and a faint wash under each run. */
-  function seriesMarks(series: TrendSeries) {
-    const colour = colourOf(series);
-    const style = { '--cc': colour } as CSSProperties;
-    return knownRuns(series.known).map((run) => {
-      const points = run.map(
-        (index) => [xFor(index), yFor(series.values[index])] as const,
-      );
-      const pieces = smoothPieces(points, MARGIN_TOP, chartBottom);
-      const start = `M${points[0][0]} ${points[0][1]}`;
-      let solid = start;
-      const dashed: string[] = [];
-      pieces.forEach((piece, i) => {
-        const [x, y] = points[i];
-        if (series.unpaid[run[i + 1]]) dashed.push(`M${x} ${y} ${piece}`);
-        else
-          solid += ` ${i > 0 && series.unpaid[run[i]] ? `M${x} ${y} ` : ''}${piece}`;
-      });
-      const last = points[points.length - 1];
-      return (
-        <g key={run[0]} style={style} aria-hidden="true">
-          {points.length > 1 && (
-            <path
-              className="trends-area"
-              d={`${start} ${pieces.join(' ')} L${last[0]} ${chartBottom} L${points[0][0]} ${chartBottom}Z`}
-            />
-          )}
-          {pieces.length > 0 && <path className="trends-line" d={solid} />}
-          {dashed.map((d) => (
-            <path key={d} className="trends-line dash" d={d} />
-          ))}
-          {run.map((index, i) => (
-            <circle
-              key={index}
-              className={
-                series.unpaid[index] ? 'trends-dot open' : 'trends-dot'
+  const hatchId = (series: TrendSeries) =>
+    `${hatchPrefix}-${trends.series.indexOf(series)}`;
+
+  /** A month's column: a pill per card with spend, biggest at the bottom,
+   * so the size order reads the same way every month; colour says which
+   * card. An unpaid one is hatched, its outline drawn inside its box so
+   * paid and unpaid pills of one value match. */
+  function monthBar(periodIndex: number) {
+    const floors = visibleSeries.map((series) =>
+      series.unpaid[periodIndex] ? MIN_HATCHED_PX : MIN_SEGMENT_PX,
+    );
+    // A month with any spend always leaves a mark, however small next to
+    // the biggest month: at least one pill's floor tall.
+    const total = monthTotals[periodIndex];
+    const barHeight =
+      total > 0 ? Math.max(chartBottom - yFor(total), Math.max(...floors)) : 0;
+    const { heights, gap } = allocateSegmentHeights(
+      visibleSeries.map((series) => series.values[periodIndex]),
+      barHeight,
+      floors,
+      SEGMENT_GAP,
+    );
+    const stacked = visibleSeries
+      .map((series, i) => ({
+        series,
+        value: series.values[periodIndex],
+        unpaid: series.unpaid[periodIndex],
+        height: heights[i],
+      }))
+      .filter((entry) => entry.height > 0)
+      .sort((a, b) => b.value - a.value);
+    const x = xFor(periodIndex) - barWidth / 2;
+    let bottom = chartBottom;
+    return (
+      <g
+        className="trends-bar"
+        style={{ '--i': periodIndex } as CSSProperties}
+        aria-hidden="true"
+      >
+        {stacked.map(({ series, unpaid, height }) => {
+          const top = bottom - height;
+          bottom = top - gap;
+          const inset = unpaid ? HATCH_STROKE / 2 : 0;
+          const h = Math.max(1, height - inset * 2);
+          const w = barWidth - inset * 2;
+          return (
+            <rect
+              key={series.cardId ?? 'other'}
+              className={unpaid ? 'trends-segment unpaid' : 'trends-segment'}
+              x={x + inset}
+              y={top + inset}
+              width={w}
+              height={h}
+              rx={Math.min(w, h) / 2}
+              style={
+                {
+                  '--cc': colourOf(series),
+                  ...(unpaid && { fill: `url(#${hatchId(series)})` }),
+                } as CSSProperties
               }
-              cx={points[i][0]}
-              cy={points[i][1]}
-              r={series.unpaid[index] ? 5 : 4.5}
             />
-          ))}
-        </g>
-      );
-    });
+          );
+        })}
+      </g>
+    );
   }
 
   return (
@@ -327,7 +350,7 @@ function TrendsChart({ trends }: TrendsChartProps) {
               ))}
             {anyUnpaid && (
               <li className="legend-key">
-                <span className="dash-key" aria-hidden="true" />
+                <span className="legend-swatch hatch" aria-hidden="true" />
                 Not paid yet
               </li>
             )}
@@ -344,6 +367,26 @@ function TrendsChart({ trends }: TrendsChartProps) {
               role="group"
               aria-label="Monthly spend by card, last 6 months"
             >
+              <defs>
+                {visibleSeries.map((series) => (
+                  <pattern
+                    key={series.cardId ?? 'other'}
+                    id={hatchId(series)}
+                    width={6}
+                    height={6}
+                    patternUnits="userSpaceOnUse"
+                    patternTransform="rotate(45)"
+                  >
+                    <rect className="hatch-ground" width={6} height={6} />
+                    <rect
+                      className="hatch-stripe"
+                      width={2.5}
+                      height={6}
+                      style={{ '--cc': colourOf(series) } as CSSProperties}
+                    />
+                  </pattern>
+                ))}
+              </defs>
               {gridlines.map(({ value, y }) => (
                 <g key={value}>
                   <line
@@ -377,8 +420,8 @@ function TrendsChart({ trends }: TrendsChartProps) {
                 />
               )}
 
-              {visibleSeries.map((series) => (
-                <g key={series.cardId ?? 'other'}>{seriesMarks(series)}</g>
+              {trends.periods.map((period, periodIndex) => (
+                <g key={period}>{monthBar(periodIndex)}</g>
               ))}
 
               {trends.periods.map((period, periodIndex) => {
@@ -468,19 +511,12 @@ function TrendsChart({ trends }: TrendsChartProps) {
 
           {tooltip !== null && tooltip.periodIndex < trends.periods.length && (
             <div
-              // Only a mouse-hover box takes the pointer (to be hoverable);
-              // a pinned one lets taps through to the months beneath it.
-              className={
-                tooltip.mode === 'hover'
-                  ? 'trends-tooltip is-hoverable'
-                  : 'trends-tooltip'
-              }
+              // The box never takes the pointer: it sits beside its month,
+              // over the next ones, and a mouse moving on or a tap must
+              // reach them. To read it up close, click the month to pin it.
+              className="trends-tooltip"
               ref={tooltipRef}
               style={{ left: tooltip.x, top: tooltip.y }}
-              onPointerEnter={cancelHoverClose}
-              onPointerLeave={(e) => {
-                if (e.pointerType === 'mouse') closeHoverSoon();
-              }}
             >
               <div className="trends-tooltip-title">
                 {formatPeriodLabel(trends.periods[tooltip.periodIndex])}
@@ -489,7 +525,9 @@ function TrendsChart({ trends }: TrendsChartProps) {
                 {monthBreakdown(tooltip.periodIndex).map((entry) => (
                   <li key={entry.series.cardId ?? 'other'}>
                     <span
-                      className="legend-swatch"
+                      className={
+                        entry.unpaid ? 'legend-swatch hatch' : 'legend-swatch'
+                      }
                       style={
                         { '--swatch': colourOf(entry.series) } as CSSProperties
                       }
@@ -527,7 +565,7 @@ function TrendsChart({ trends }: TrendsChartProps) {
   );
 }
 
-/** A line's colour: its card's, or grey for the folded 'Other' line. */
+/** A series' colour: its card's, or grey for the folded 'Other' one. */
 function colourOf(series: TrendSeries): string {
   return series.colour === null
     ? 'var(--outline)'

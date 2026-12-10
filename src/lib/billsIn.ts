@@ -238,3 +238,37 @@ export function billsInCopy(result: BillsIn, todayISO: string): BillsInCopy {
   ];
   return { payment, count, nudges };
 }
+
+/** The due badge, read top to bottom as one sentence: a caption, the big
+ * figure, and a unit under it (null when the figure is a word). `spoken` is
+ * the same sentence for screen readers. Only for days ≥ 0: an overdue
+ * payment turns the field late instead. */
+export interface DueBadgeCopy {
+  caption: string;
+  figure: string;
+  unit: string | null;
+  spoken: string;
+}
+
+export function dueBadgeCopy(days: number): DueBadgeCopy {
+  if (days === 0)
+    return {
+      caption: 'Next payment due',
+      figure: 'Today',
+      unit: null,
+      spoken: 'Next payment due today',
+    };
+  if (days === 1)
+    return {
+      caption: 'Next payment',
+      figure: 'Tomorrow',
+      unit: null,
+      spoken: 'Next payment tomorrow',
+    };
+  return {
+    caption: 'Next payment in',
+    figure: String(days),
+    unit: 'days',
+    spoken: `Next payment in ${days} days`,
+  };
+}

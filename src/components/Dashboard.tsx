@@ -15,7 +15,12 @@ import { actionableCycle, cycleNeedsPayment } from '../lib/cycles';
 import { formatDateLabel, todayISO } from '../lib/dates';
 import { cycleKey, monthlyTrends, type MonthlyTrends } from '../lib/trends';
 import { statementsToCheckByCard } from '../lib/reconcile';
-import { billsIn, billsInCopy, type BillsIn } from '../lib/billsIn';
+import {
+  billsIn,
+  billsInCopy,
+  dueBadgeCopy,
+  type BillsIn,
+} from '../lib/billsIn';
 import CardTile from './CardTile';
 import SettledCardRow from './SettledCardRow';
 import TrendsChart from './TrendsChart';
@@ -351,22 +356,17 @@ function Headline({
 
 /** Days till the next payment, in the field's scalloped badge. */
 function DueBadge({ days }: { days: number }) {
+  const copy = dueBadgeCopy(days);
   return (
     <p className="due-badge">
       <svg viewBox="-2 -2 204 204" aria-hidden="true">
         <path d={SCALLOP} />
       </svg>
-      <span>
-        {days === 0 ? (
-          <>
-            <b className="word">Today</b>next payment due
-          </>
-        ) : (
-          <>
-            <b>{days}</b>
-            {days === 1 ? 'day' : 'days'} till next payment due
-          </>
-        )}
+      <span className="visually-hidden">{copy.spoken}</span>
+      <span className="due-badge-text" aria-hidden="true">
+        <span>{copy.caption}</span>
+        <b className={copy.unit ? undefined : 'word'}>{copy.figure}</b>
+        {copy.unit && <span>{copy.unit}</span>}
       </span>
     </p>
   );

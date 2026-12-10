@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   billsIn,
   billsInCopy,
+  dueBadgeCopy,
   expectedNextStatementISO,
   usualStatementDay,
 } from '../../src/lib/billsIn';
@@ -491,5 +492,39 @@ describe('ordinal', () => {
     [31, '31st'],
   ])('%i → %s', (day, text) => {
     expect(ordinal(day)).toBe(text);
+  });
+});
+
+describe('dueBadgeCopy: each state reads as one sentence', () => {
+  it.each([
+    [
+      0,
+      {
+        caption: 'Next payment due',
+        figure: 'Today',
+        unit: null,
+        spoken: 'Next payment due today',
+      },
+    ],
+    [
+      1,
+      {
+        caption: 'Next payment',
+        figure: 'Tomorrow',
+        unit: null,
+        spoken: 'Next payment tomorrow',
+      },
+    ],
+    [
+      5,
+      {
+        caption: 'Next payment in',
+        figure: '5',
+        unit: 'days',
+        spoken: 'Next payment in 5 days',
+      },
+    ],
+  ])('%i days', (days, expected) => {
+    expect(dueBadgeCopy(days)).toEqual(expected);
   });
 });
