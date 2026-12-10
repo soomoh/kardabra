@@ -28,9 +28,8 @@ import {
   putPdfPassword,
   putKeyIfAbsent,
   countStoredData,
-  deleteMerchantNames,
   eraseAllData,
-  putMerchantNames,
+  saveMerchantNames,
   inTransaction,
 } from '../../src/db/db';
 import type {
@@ -226,10 +225,23 @@ describe('openKardabraDb', () => {
 
   it('names merchants, renames them, and drops names one group at a time', async () => {
     const db = await openKardabraDb();
-    await putMerchantNames(db, ['TATA1MG', '1MGHEALTHCARESOLUTIO'], 'Tata 1mg');
-    await putMerchantNames(db, ['TATA1MG'], '1mg');
-    await deleteMerchantNames(db, ['1MGHEALTHCARESOLUTIO']);
+    await saveMerchantNames(
+      db,
+      [
+        { keys: ['TATA1MG', '1MGHEALTHCARESOLUTIO'], name: 'Tata 1mg' },
+        { keys: ['SWIGGY'], name: 'Swiggy' },
+      ],
+      [],
+    );
+    // One edit: a group's name cleared and another renamed, together. A key
+    // both cleared and renamed ends up renamed (clears go first).
+    await saveMerchantNames(
+      db,
+      [{ keys: ['TATA1MG', 'SWIGGY'], name: '1mg' }],
+      ['1MGHEALTHCARESOLUTIO', 'SWIGGY'],
+    );
     expect(await db.getAll('merchantNames')).toEqual([
+      { key: 'SWIGGY', name: '1mg' },
       { key: 'TATA1MG', name: '1mg' },
     ]);
     db.close();

@@ -107,7 +107,7 @@ test('backup: download on one device, restore on another', async ({
   );
   await field.fill('acid acorn acre acts afar');
   await other.getByRole('button', { name: 'Open backup' }).click();
-  await expect(other.getByRole('alert')).toHaveText(/doesn’t open this backup/);
+  await expect(other.getByRole('alert')).toHaveText(/doesn’t look right/);
 
   // Typed as a phone would: capitalised first letter.
   await field.fill(passphraseUsed[0].toUpperCase() + passphraseUsed.slice(1));
@@ -122,7 +122,7 @@ test('backup: download on one device, restore on another', async ({
     /^Restored 1 card and 1 statement from the backup of/,
   );
   await expect(
-    other.getByText(/^1 card, 1 statement and \d+ transactions\.$/),
+    other.getByText(/^1 card, 1 statement, and \d+ transactions\.$/),
   ).toBeVisible();
 
   // The restoring device now remembers the passphrase: its backup

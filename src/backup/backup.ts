@@ -24,6 +24,10 @@ import { generateSecretKey, open, seal, type Sealed } from '../lib/secretBox';
 import { openBackup, parseEnvelope, sealBackup } from './envelope';
 import { normalizePassphrase } from './passphrase';
 import { parseBackupPayload, type BackupData } from './payload';
+import {
+  openSavedPasswords,
+  sealRestoredPasswords,
+} from '../import/savedPasswords';
 
 const KEY_NAME = 'backup-passphrase';
 const SETTING_KEY = 'backupPassphrase';
@@ -106,8 +110,8 @@ export function backupFileName(now = new Date()): string {
  * the first problem. Nothing was downloaded. */
 export class UnrestorableBackup extends Error {}
 
-/** The encrypted backup file's text: every card, statement, transaction and
- * bill — nothing else. */
+/** The encrypted backup file's text: every card, statement, transaction,
+ * bill, merchant name, and saved PDF password — nothing else. */
 export async function makeBackup(
   db: IDBPDatabase<KardabraSchema>,
   passphrase: string,
@@ -116,9 +120,16 @@ export async function makeBackup(
    * count writes a file openBackup refuses. */
   iterations?: number,
 ): Promise<string> {
+  const stored = await getStoredData(db);
+  // Read apart from the data: a password saved meanwhile (another tab's
+  // import) for a card not in this copy stays out, so the copy still links.
+  const cardIds = new Set(stored.cards.map((c) => c.id));
   const payload: BackupData = {
     createdAt: now.toISOString(),
-    ...(await getStoredData(db)),
+    ...stored,
+    pdfPasswords: (await openSavedPasswords(db)).filter((p) =>
+      cardIds.has(p.cardId),
+    ),
   };
   const json = JSON.stringify(payload);
   // A backup is only worth making if it restores: run restore's own
@@ -182,7 +193,11 @@ export async function restoreBackup(
   data: BackupData,
   passphrase: string,
 ): Promise<void> {
-  await replaceStoredData(db, data);
+  const sealed =
+    data.pdfPasswords === undefined
+      ? undefined
+      : await sealRestoredPasswords(db, data.pdfPasswords);
+  await replaceStoredData(db, data, sealed);
   try {
     if ((await loadPassphrase(db)) === null) {
       await rememberPassphrase(db, passphrase);

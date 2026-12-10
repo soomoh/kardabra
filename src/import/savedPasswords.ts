@@ -5,7 +5,8 @@
  */
 
 import type { IDBPDatabase } from 'idb';
-import type { KardabraSchema } from '../db/schema';
+import type { KardabraSchema, PdfPasswordRecord } from '../db/schema';
+import type { BackupPdfPassword } from '../backup/payload';
 import {
   clearPdfPasswords,
   getAllPdfPasswords,
@@ -58,4 +59,43 @@ export function forgetSavedPasswords(
   db: IDBPDatabase<KardabraSchema>,
 ): Promise<void> {
   return clearPdfPasswords(db, KEY_NAME);
+}
+
+/** Each card's saved password, opened, for a backup. A record that no
+ * longer opens (key erased, data altered) is left out, as on import; a
+ * failed read is an error, not "none saved", since the backup would then
+ * silently lose them. */
+export async function openSavedPasswords(
+  db: IDBPDatabase<KardabraSchema>,
+): Promise<BackupPdfPassword[]> {
+  const records = await getAllPdfPasswords(db);
+  if (records.length === 0) return [];
+  const key = await getKey(db, KEY_NAME);
+  if (key === undefined) return [];
+  const opened = await Promise.all(
+    records.map(async (r) => ({
+      cardId: r.cardId,
+      password: await open(key, r),
+    })),
+  );
+  return opened.filter((p): p is BackupPdfPassword => p.password !== null);
+}
+
+/** A backup's passwords sealed under this device's key (made if absent),
+ * ready for the restore's one write. Done before it: WebCrypto can't run
+ * inside an IndexedDB transaction. */
+export async function sealRestoredPasswords(
+  db: IDBPDatabase<KardabraSchema>,
+  passwords: readonly BackupPdfPassword[],
+): Promise<PdfPasswordRecord[]> {
+  if (passwords.length === 0) return [];
+  const key =
+    (await getKey(db, KEY_NAME)) ??
+    (await putKeyIfAbsent(db, KEY_NAME, await generateSecretKey()));
+  return Promise.all(
+    passwords.map(async ({ cardId, password }) => ({
+      cardId,
+      ...(await seal(key, password)),
+    })),
+  );
 }

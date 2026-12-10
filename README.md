@@ -85,7 +85,8 @@ it supported without sharing anything private: see
 - **What it doesn't do:** your stored data isn't encrypted on the device, so
   anyone using your browser can see it. Treat it like the rest of your
   browser's data on a shared computer. Remembered PDF passwords are
-  encrypted, and they are never included in a backup or export.
+  encrypted. They go into your backup, inside its encryption, and never
+  into an export.
 - **Erase anytime.** The **Your data** page removes everything Kardabra
   stored.
 

@@ -3,8 +3,11 @@
  * runs on it. Parse, don't validate: every record is rebuilt field by
  * field from the allowed fields only (never spread from the parsed JSON,
  * so stray keys such as `__proto__` go nowhere), and the first problem
- * stops the whole restore. Saved PDF passwords, keys and settings are not
- * part of a backup by construction: there's no field for them.
+ * stops the whole restore. Keys and settings are not part of a backup by
+ * construction: there's no field for them. Saved PDF passwords are (user
+ * decision, 2026-12-07): in plain text inside the encrypted file, since
+ * the device key that seals them here can't leave the device. Whoever
+ * holds the file and its passphrase already reads every transaction.
  */
 
 import type {
@@ -16,6 +19,12 @@ import type {
 } from '../db/schema';
 import { CARD_COLOURS } from '../lib/cardColour';
 
+/** A card's saved PDF password, opened for the backup. */
+export interface BackupPdfPassword {
+  cardId: string;
+  password: string;
+}
+
 export interface BackupData {
   createdAt: string;
   cards: CardRecord[];
@@ -23,6 +32,9 @@ export interface BackupData {
   transactions: TransactionRecord[];
   cycles: CycleRecord[];
   merchantNames: MerchantNameRecord[];
+  /** Undefined in a backup from before passwords were carried: restoring
+   * it keeps this device's saved passwords for the cards it brings. */
+  pdfPasswords?: BackupPdfPassword[];
 }
 
 export type ParsedBackup =
@@ -323,6 +335,14 @@ function parseMerchantName(value: unknown, n: number): MerchantNameRecord {
   return { key: r.text('key', 'merchant'), name: r.id('name', 'name') };
 }
 
+function parsePdfPassword(value: unknown, n: number): BackupPdfPassword {
+  const r = new Reader(value, `Saved password ${n}`);
+  return {
+    cardId: r.id('cardId', 'card'),
+    password: r.id('password', 'password'),
+  };
+}
+
 function list<T>(
   value: unknown,
   what: string,
@@ -366,6 +386,16 @@ export function parseBackupPayload(json: unknown): ParsedBackup {
         ? list(top.raw('merchantNames'), 'merchant names', parseMerchantName)
         : [],
     };
+    // Backups from before saved passwords were carried have none: left
+    // undefined, not empty, so restore can tell "none saved" from "not
+    // carried".
+    if (top.present('pdfPasswords')) {
+      data.pdfPasswords = list(
+        top.raw('pdfPasswords'),
+        'saved passwords',
+        parsePdfPassword,
+      );
+    }
     unique(
       data.cards,
       (c) => c.id,
@@ -391,6 +421,11 @@ export function parseBackupPayload(json: unknown): ParsedBackup {
       (m) => m.key,
       (n) => `Merchant name ${n} repeats another`,
     );
+    unique(
+      data.pdfPasswords ?? [],
+      (p) => p.cardId,
+      (n) => `Saved password ${n} repeats another card’s`,
+    );
     const cardIds = new Set(data.cards.map((c) => c.id));
     const statementCards = new Map(
       data.statements.map((s) => [s.id, s.cardId]),
@@ -412,6 +447,13 @@ export function parseBackupPayload(json: unknown): ParsedBackup {
     data.cycles.forEach((c, i) => {
       if (!cardIds.has(c.cardId)) {
         throw new Problem(`Bill ${i + 1} belongs to a card that isn’t there`);
+      }
+    });
+    data.pdfPasswords?.forEach((p, i) => {
+      if (!cardIds.has(p.cardId)) {
+        throw new Problem(
+          `Saved password ${i + 1} belongs to a card that isn’t there`,
+        );
       }
     });
     return { ok: true, data };

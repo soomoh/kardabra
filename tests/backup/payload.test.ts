@@ -33,6 +33,21 @@ describe('parseBackupPayload', () => {
     });
   });
 
+  it('keeps saved passwords, and tells none saved from not carried', () => {
+    const pdfPasswords = [{ cardId: 'card-a', password: 'JANE2010' }]; // pragma: allowlist secret
+    expect(parse({ ...good(), pdfPasswords })).toEqual({
+      ok: true,
+      data: { ...good(), pdfPasswords },
+    });
+    expect(parse({ ...good(), pdfPasswords: [] })).toEqual({
+      ok: true,
+      data: { ...good(), pdfPasswords: [] },
+    });
+    // An older backup: the field stays absent, not empty.
+    const older = parse(good());
+    expect(older.ok && 'pdfPasswords' in older.data).toBe(false);
+  });
+
   it('drops unknown keys and never lets __proto__ through', () => {
     // JSON.parse makes "__proto__" an own key; built records must not carry it.
     const text = JSON.stringify(good()).replace(
@@ -269,6 +284,32 @@ describe('parseBackupPayload', () => {
         p.merchantNames.push({ key: 'MERCHANT01', name: 'Shop' });
       },
       'Merchant name 2 repeats another',
+    ],
+    [
+      'saved passwords that are not a list',
+      (p) => ({ ...p, pdfPasswords: 'hunter2' }),
+      'the list of saved passwords is missing',
+    ],
+    [
+      'an empty saved password',
+      (p) => ({ ...p, pdfPasswords: [{ cardId: 'card-a', password: '' }] }),
+      'Saved password 1 has an empty password',
+    ],
+    [
+      'a saved password for a card that isn’t there',
+      (p) => ({ ...p, pdfPasswords: [{ cardId: 'card-z', password: 'x' }] }),
+      'Saved password 1 belongs to a card that isn’t there',
+    ],
+    [
+      'two saved passwords for one card',
+      (p) => ({
+        ...p,
+        pdfPasswords: [
+          { cardId: 'card-a', password: 'x' },
+          { cardId: 'card-a', password: 'y' },
+        ],
+      }),
+      'Saved password 2 repeats another card’s',
     ],
   ];
 

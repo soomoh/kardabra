@@ -1,8 +1,9 @@
 /**
  * Encrypt and decrypt short secrets (remembered PDF passwords) with AES-GCM
  * under a non-extractable WebCrypto key. The key can be used by this origin
- * but never read out, so neither a backup nor a copy of the stored records
- * carries anything that opens them. It does not protect against code running
+ * but never read out, so a copy of the stored records carries nothing that
+ * opens them. (A backup carries the passwords themselves, opened for it and
+ * sealed again under the restoring device's key: backup/payload.ts.) It does not protect against code running
  * in the page or someone using this browser profile — that reach already
  * covers the statements themselves.
  */

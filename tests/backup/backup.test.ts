@@ -1,13 +1,14 @@
 /**
  * Backup and restore over a real (fake-indexeddb) database: the round trip
- * is exact, saved PDF passwords never travel and are cleared for cards the
- * backup doesn't have, a refused or failed restore leaves the data alone,
+ * is exact, saved PDF passwords travel inside the encryption and are sealed
+ * again on the device that restores them, a refused or failed restore leaves the data alone,
  * and the device's one passphrase is made once and reused.
  */
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { IDBPDatabase } from 'idb';
 import {
+  eraseAllData,
   getAllPdfPasswords,
   getStoredData,
   openKardabraDb,
@@ -27,7 +28,11 @@ import {
   UnrestorableBackup,
 } from '../../src/backup/backup';
 import { MIN_ITERATIONS, openBackup } from '../../src/backup/envelope';
-import { forgetSavedPasswords } from '../../src/import/savedPasswords';
+import {
+  forgetSavedPasswords,
+  loadSavedPasswords,
+  sealRestoredPasswords,
+} from '../../src/import/savedPasswords';
 import { sampleData } from './sample';
 
 const PASS = 'acid acorn acre acts afar'; // pragma: allowlist secret
@@ -47,6 +52,17 @@ afterEach(async () => {
 });
 
 const fileOf = (text: string) => new Blob([text], { type: 'application/json' });
+/** Save a real (sealed) password for a card, as an import would. */
+async function saveFor(
+  db: IDBPDatabase<KardabraSchema>,
+  cardId: string,
+  text: string,
+) {
+  const [record] = await sealRestoredPasswords(db, [
+    { cardId, password: text },
+  ]);
+  await putPdfPassword(db, record);
+}
 const password = (cardId: string) => ({
   cardId,
   iv: new Uint8Array(12),
@@ -93,14 +109,12 @@ describe('backup → restore', () => {
     ]);
   });
 
-  it('never carries saved PDF passwords, keys or settings', async () => {
+  it('carries saved PDF passwords, sealed again on the new device; never keys or settings', async () => {
     await replaceStoredData(db, sampleData());
-    await putPdfPassword(db, password('card-a'));
+    await saveFor(db, 'card-a', 'JANE2010'); // pragma: allowlist secret
     await rememberPassphrase(db, PASS);
-    const opened = await openBackup(
-      await makeBackup(db, PASS, NOW, FAST),
-      PASS,
-    );
+    const text = await makeBackup(db, PASS, NOW, FAST);
+    const opened = await openBackup(text, PASS);
     expect(opened.ok).toBe(true);
     if (!opened.ok) return;
     const inside = JSON.parse(new TextDecoder().decode(opened.plaintext));
@@ -112,14 +126,45 @@ describe('backup → restore', () => {
         'statements',
         'transactions',
         'merchantNames',
+        'pdfPasswords',
       ].sort(),
     );
+    expect(inside.pdfPasswords).toEqual([
+      { cardId: 'card-a', password: 'JANE2010' }, // pragma: allowlist secret
+    ]);
     const raw = new TextDecoder().decode(opened.plaintext);
     expect(raw).not.toContain(PASS);
-    expect(raw).not.toMatch(/pdfPasswords|backupPassphrase|"keys"/);
+    expect(raw).not.toMatch(/backupPassphrase|"keys"/);
+    // Outside the encryption, the password is nowhere in the file.
+    expect(text).not.toContain('JANE2010');
+
+    // A new device: nothing stored, no key.
+    await eraseAllData(db);
+    const read = await readBackupFile(fileOf(text), PASS);
+    if (!read.ok) throw new Error('backup did not open');
+    await restoreBackup(db, read.data, PASS);
+    expect(await loadSavedPasswords(db)).toEqual(['JANE2010']);
+    // Stored sealed, as on import: never as plain text.
+    const [record] = await getAllPdfPasswords(db);
+    expect(Object.keys(record).sort()).toEqual(['cardId', 'data', 'iv']);
   });
 
-  it('replaces what was there, and clears saved passwords of cards that are gone', async () => {
+  it('replaces the saved passwords with the backup’s', async () => {
+    await replaceStoredData(db, sampleData());
+    await saveFor(db, 'card-b', 'FROMBACKUP'); // pragma: allowlist secret
+    const backup = await makeBackup(db, PASS, NOW, FAST);
+    // Since then the device saved others, for card-a and a local card.
+    await forgetSavedPasswords(db);
+    await saveFor(db, 'card-a', 'LOCAL1'); // pragma: allowlist secret
+    const opened = await readBackupFile(fileOf(backup), PASS);
+    if (!opened.ok) throw new Error('backup did not open');
+    await restoreBackup(db, opened.data, PASS);
+    const saved = (await getAllPdfPasswords(db)).map((p) => p.cardId);
+    expect(saved).toEqual(['card-b']);
+    expect(await loadSavedPasswords(db)).toEqual(['FROMBACKUP']);
+  });
+
+  it('an older backup (no passwords in it) keeps saved passwords of the cards it brings', async () => {
     const backup = await (async () => {
       await replaceStoredData(db, sampleData());
       return makeBackup(db, PASS, NOW, FAST);
@@ -145,7 +190,9 @@ describe('backup → restore', () => {
 
     const opened = await readBackupFile(fileOf(backup), PASS);
     if (!opened.ok) throw new Error('backup did not open');
-    await restoreBackup(db, opened.data, PASS);
+    const older = { ...opened.data };
+    delete older.pdfPasswords;
+    await restoreBackup(db, older, PASS);
 
     const cards = (await getStoredData(db)).cards.map((c) => c.id).sort();
     expect(cards).toEqual(['card-a', 'card-b']);

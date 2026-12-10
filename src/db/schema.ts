@@ -161,7 +161,8 @@ export interface SettingRecord {
 
 /** v3: a card's PDF password, remembered only when the user ticked
  * "Remember" — AES-GCM ciphertext (lib/secretBox.ts), never plaintext.
- * Its own store so the backup can leave it out by construction. */
+ * Its own store: a backup carries them opened, inside its own encryption,
+ * and a restore seals them again under that device's key. */
 export interface PdfPasswordRecord {
   cardId: string;
   iv: Uint8Array<ArrayBuffer>;

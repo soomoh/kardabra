@@ -572,24 +572,22 @@ export async function getMerchantNames(
   return db.getAll('merchantNames');
 }
 
-export async function putMerchantNames(
+/** One list edit of merchant names, in one transaction: `cleared` keys go
+ * first (their bank names show again), then each rename is stored on all
+ * its keys. */
+export async function saveMerchantNames(
   db: IDBPDatabase<KardabraSchema>,
-  keys: readonly string[],
-  name: string,
+  renames: readonly { keys: readonly string[]; name: string }[],
+  cleared: readonly string[],
 ): Promise<void> {
   const tx = db.transaction('merchantNames', 'readwrite');
-  await inTransaction(tx, () =>
-    issueAll(keys, (key) => tx.store.put({ key, name })),
-  );
-}
-
-/** Drops the user's names for these group keys: the bank's name shows again. */
-export async function deleteMerchantNames(
-  db: IDBPDatabase<KardabraSchema>,
-  keys: readonly string[],
-): Promise<void> {
-  const tx = db.transaction('merchantNames', 'readwrite');
-  await inTransaction(tx, () => issueAll(keys, (key) => tx.store.delete(key)));
+  await inTransaction(tx, async () => {
+    await issueAll(cleared, (key) => tx.store.delete(key));
+    await issueAll(
+      renames.flatMap(({ keys, name }) => keys.map((key) => ({ key, name }))),
+      (record) => tx.store.put(record),
+    );
+  });
 }
 
 /** How much the user has stored, for the Your data page. */
@@ -652,23 +650,27 @@ export async function getStoredData(
 }
 
 /** Replace every card, statement, transaction and bill with `data`, in one
- * transaction: a failed restore leaves the old data as it was. Saved PDF
- * passwords of cards that aren't in `data` go too; settings (theme, the
- * backup passphrase) stay, being this device's own. */
+ * transaction: a failed restore leaves the old data as it was. With
+ * `pdfPasswords` (already sealed), the saved passwords are replaced by
+ * them; without (a backup that doesn't carry them), only those of cards
+ * that aren't in `data` go. Settings (theme, the backup passphrase) stay,
+ * being this device's own. */
 export async function replaceStoredData(
   db: IDBPDatabase<KardabraSchema>,
   data: StoredData,
+  pdfPasswords?: readonly PdfPasswordRecord[],
 ): Promise<void> {
   const tx = db.transaction([...BACKED_UP, 'pdfPasswords'], 'readwrite');
   const passwords = tx.objectStore('pdfPasswords');
   const kept = new Set(data.cards.map((c) => c.id));
   await inTransaction(tx, async () => {
-    const orphaned = (await passwords.getAllKeys()).filter(
-      (id) => !kept.has(id),
+    const dropped = (await passwords.getAllKeys()).filter(
+      (id) => pdfPasswords !== undefined || !kept.has(id),
     );
     const writes: (() => Promise<unknown>)[] = [
       ...BACKED_UP.map((name) => () => tx.objectStore(name).clear()),
-      ...orphaned.map((cardId) => () => passwords.delete(cardId)),
+      ...dropped.map((cardId) => () => passwords.delete(cardId)),
+      ...(pdfPasswords ?? []).map((p) => () => passwords.put(p)),
       ...withColours(data.cards).map(
         (c) => () => tx.objectStore('cards').put(c),
       ),
