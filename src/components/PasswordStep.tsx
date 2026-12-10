@@ -25,8 +25,9 @@ interface PasswordStepProps {
  * Asked once per import for every locked PDF in the batch. First just name
  * and date of birth, which open most banks' statements; the card's last four
  * digits (SBI) are asked only for files still locked after that. Passwords
- * the user already knows can be listed at any point — each is tried on every
- * file, so nobody has to match passwords to files.
+ * the user already knows go in one field, separated by spaces — each is tried
+ * on every file, so nobody has to match passwords to files. (Cost, accepted
+ * by the user: a password containing a space can't be entered.)
  *
  * What's typed lives only in this component's state: kept across the retry
  * so nothing is typed twice, gone when the step closes, never sent anywhere.
@@ -44,14 +45,14 @@ function PasswordStep({
   const [name, setName] = useState('');
   const [dobText, setDobText] = useState('');
   const [last4Text, setLast4Text] = useState('');
-  const [passwords, setPasswords] = useState<string[]>(['']);
+  const [passwordText, setPasswordText] = useState('');
   const [wantsPasswords, setWantsPasswords] = useState(false);
   const [remember, setRemember] = useState(false);
   const last4Ref = useRef<HTMLInputElement>(null);
-  const passwordList = useRef<HTMLFieldSetElement>(null);
-  // Revealing the list or adding a box: focus the newest box once it renders,
-  // so the new field is announced (the revealing button itself unmounts).
-  const focusNewPassword = useRef(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  // Revealing the field: focus it once it renders, so it is announced (the
+  // revealing button itself unmounts).
+  const focusPasswords = useRef(false);
 
   const retry = failedAttempts > 0;
   // Each failed attempt moves focus to the last-4 field, so the question is
@@ -66,19 +67,14 @@ function PasswordStep({
   const [dobLeft, setDobLeft] = useState(false);
   const dobInvalid = dobLeft && dobText.trim() !== '' && dob === null;
   const hasDetails = name.trim() !== '' && dob !== null;
-  const typed = passwords.filter((p) => p !== '');
+  const typed = passwordText.split(/\s+/).filter((p) => p !== '');
   const canSubmit = !unlocking && (hasDetails || typed.length > 0);
   const showPasswords = retry || wantsPasswords;
   useEffect(() => {
-    if (!focusNewPassword.current) return;
-    focusNewPassword.current = false;
-    const boxes = passwordList.current?.querySelectorAll('input');
-    boxes?.[boxes.length - 1]?.focus();
-  }, [passwords.length, showPasswords]);
-
-  function setPassword(index: number, value: string) {
-    setPasswords(passwords.map((p, i) => (i === index ? value : p)));
-  }
+    if (!focusPasswords.current) return;
+    focusPasswords.current = false;
+    passwordRef.current?.focus();
+  }, [showPasswords]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -102,13 +98,24 @@ function PasswordStep({
 
   const count = fileNames.length;
   return (
-    <section>
-      <p className="lede">
-        Banks lock statements with a password, usually made from your name and
-        date of birth. Enter them once and we’ll unlock{' '}
-        {count === 1 ? 'it' : `all ${count}`} for you. Nothing you type leaves
-        this device.
-      </p>
+    <section className="panel unlock-panel">
+      <details className="file-summary">
+        <summary>
+          {retry ? 'Still locked: ' : ''}
+          {statementsSummary(fileNames)}
+        </summary>
+        <ul className="plain-list">
+          {fileNames.map((fileName) => {
+            const bank = bankFromFileName(fileName);
+            return (
+              <li key={fileName}>
+                {fileName}
+                {bank && <span className="muted"> ({BANK_NAMES[bank]})</span>}
+              </li>
+            );
+          })}
+        </ul>
+      </details>
       <form className="password-form" onSubmit={submit}>
         <label>
           Name as on your card
@@ -144,7 +151,7 @@ function PasswordStep({
         {/* Outside the label, so it isn't read as part of the field's name. */}
         {dobInvalid && (
           <p id="dob-error" className="error-text" role="alert">
-            Use day, month and year, like 25/12/1990.
+            Use day, month, and year, for example 25/12/1990.
           </p>
         )}
         {retry && (
@@ -152,7 +159,7 @@ function PasswordStep({
             {/* Remounted per attempt, so the same words are announced again. */}
             <p role="alert" key={failedAttempts}>
               {count === 1 ? 'One file is' : `${count} files are`} still locked.
-              Some banks, like SBI, also use your card’s last 4 digits. Add
+              Some banks also use your card’s last 4 digits in the password. Add
               them, or enter the password if you know it.
             </p>
             <label>
@@ -167,44 +174,33 @@ function PasswordStep({
                 autoComplete="off"
               />
               <span id="last4-hint" className="field-hint">
-                More than one card? Add them all, separated by spaces.
+                You can add the digits of multiple cards, separated by spaces.
               </span>
             </label>
           </div>
         )}
         {showPasswords ? (
-          <fieldset className="password-list" ref={passwordList}>
-            <legend>Passwords you know</legend>
-            <p className="muted">
-              Add as many as you like. Each one is tried on every file.
-            </p>
-            {passwords.map((password, i) => (
-              <input
-                key={i}
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(i, e.target.value)}
-                aria-label={`Password ${i + 1}`}
-                autoComplete="off"
-              />
-            ))}
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                focusNewPassword.current = true;
-                setPasswords([...passwords, '']);
-              }}
-            >
-              + Add another password
-            </button>
-          </fieldset>
+          <label>
+            Passwords you know
+            <input
+              ref={passwordRef}
+              type="password"
+              value={passwordText}
+              onChange={(e) => setPasswordText(e.target.value)}
+              aria-describedby="passwords-hint"
+              autoComplete="off"
+            />
+            <span id="passwords-hint" className="field-hint">
+              Separate them with spaces. These passwords are tried on every
+              file.
+            </span>
+          </label>
         ) : (
           <button
             type="button"
             className="link-button"
             onClick={() => {
-              focusNewPassword.current = true;
+              focusPasswords.current = true;
               setWantsPasswords(true);
             }}
           >
@@ -224,8 +220,7 @@ function PasswordStep({
               Remember passwords on this device
             </label>
             <p id="remember-hint" className="field-hint">
-              Next time, they’re tried before anything is asked. Your name and
-              date of birth aren’t kept.
+              Future statements for these cards will be automatically unlocked.
             </p>
           </div>
         </div>
@@ -256,23 +251,6 @@ function PasswordStep({
           </p>
         )}
       </form>
-      <details className="file-summary">
-        <summary>
-          {retry ? 'Still locked: ' : ''}
-          {statementsSummary(fileNames)}
-        </summary>
-        <ul className="plain-list">
-          {fileNames.map((fileName) => {
-            const bank = bankFromFileName(fileName);
-            return (
-              <li key={fileName}>
-                {fileName}
-                {bank && <span className="muted"> ({BANK_NAMES[bank]})</span>}
-              </li>
-            );
-          })}
-        </ul>
-      </details>
     </section>
   );
 }

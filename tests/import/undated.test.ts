@@ -117,7 +117,7 @@ describe('a file with no statement summary', () => {
         kind: 'rejected',
         fileName: 'transactions.pdf',
         errorKind: 'no-summary',
-        advice: expect.stringContaining('statement PDF your bank emails you'),
+        advice: expect.stringContaining('uploading the monthly statement PDF'),
       },
     ]);
   });

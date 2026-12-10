@@ -43,7 +43,7 @@ function problemText(opened: Exclude<OpenedBackup, { ok: true }>): string {
     case 'newer':
       return 'This backup was made by a newer version of Kardabra. Reload this page to update Kardabra, then try again.';
     case 'wrong-passphrase':
-      return 'That passphrase doesn’t open this backup. Check the five words for typos.';
+      return 'That doesn’t look right. Check the words for typos.';
     case 'damaged': {
       const detail = opened.detail[0].toLowerCase() + opened.detail.slice(1);
       return `This backup can’t be restored: ${detail}. Nothing was changed.`;
@@ -174,7 +174,7 @@ function RestoreSection({
         : null;
 
   return (
-    <section>
+    <section className="panel">
       <h2>Restore from a backup</h2>
       <p>
         Restoring replaces everything on this device with what’s in the backup.
@@ -229,13 +229,13 @@ function RestoreSection({
       )}
 
       {(step.kind === 'confirm' || step.kind === 'restoring') && (
-        <div className="delete-confirm callout">
+        <div className="delete-confirm callout danger-callout">
           <p id="restore-warning">
             This backup from {madeOn(step.data.createdAt)} has{' '}
             {summary(backupCounts(step.data))}.{' '}
             {replaces === null
               ? 'Nothing is stored on this device yet.'
-              : `${replaces} including names, due days and bills marked paid. There is no undo.`}
+              : `${replaces} including names, due days, and bills marked paid. There is no undo.`}
           </p>
           {/* Always present, so "Restoring…" is announced. */}
           <p role="status" className="visually-hidden">

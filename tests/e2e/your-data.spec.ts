@@ -26,7 +26,7 @@ test('your data: counts what is stored, and erase everything empties it', async 
   ).toBeVisible();
   await expect(page).toHaveTitle('Your data · Kardabra');
   await expect(
-    page.getByText(/^1 card, 1 statement and \d+ transactions\.$/),
+    page.getByText(/^1 card, 1 statement, and \d+ transactions\.$/),
   ).toBeVisible();
   await expect(page.getByText(/^None saved\./)).toBeVisible();
 

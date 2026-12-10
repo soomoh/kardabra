@@ -7,7 +7,8 @@
  */
 
 import { createAnonymizer, type Anonymizer } from './anonymizer';
-import { anonymizePdf, looksLikePdf } from './pdf';
+import { anonymizePages, anonymizePdf, looksLikePdf } from './pdf';
+import type { PdfPage } from '../parser/pdf';
 
 export interface AnonymizedFile {
   /** Neutral name — the original may contain a name or card digits. */
@@ -28,7 +29,7 @@ function neutralName(ext: string): string {
   return `synthetic-${id}.${ext}`;
 }
 
-function buildReport(anon: Anonymizer): string {
+function reviewLines(anon: Anonymizer): string[] {
   const kept = anon.keptVerbatim();
   return [
     'Kardabra anonymizer report (PDF → positioned text)',
@@ -48,7 +49,11 @@ function buildReport(anon: Anonymizer): string {
     'labels and keywords; check none of them is a name:',
     `  ${anon.keptWords().join(', ')}`,
     '',
-  ].join('\n');
+  ];
+}
+
+function buildReport(anon: Anonymizer): string {
+  return reviewLines(anon).join('\n');
 }
 
 /**
@@ -78,5 +83,31 @@ export async function anonymizeFile(
     data: new TextEncoder().encode(JSON.stringify(json, null, 1) + '\n'),
     report: buildReport(anon),
     unlockedWith,
+  };
+}
+
+/**
+ * The app's "add the statement's layout" copy: pages Kardabra already read
+ * (never the PDF), anonymized, as one JSON file in the format the CLI
+ * writes. The review notes ride inside it, first, so the one download is
+ * also what to check. `pages` is not changed.
+ */
+export function layoutCopy(
+  pages: readonly PdfPage[],
+  pdfjsVersion: string,
+  seed?: number,
+): { fileName: string; text: string } {
+  const anon = createAnonymizer(seed);
+  const copy = structuredClone(pages) as PdfPage[];
+  anonymizePages(copy, anon);
+  const json = {
+    review: reviewLines(anon),
+    format: 'kardabra-pdf-text/1',
+    pdfjs: pdfjsVersion,
+    pages: copy,
+  };
+  return {
+    fileName: neutralName('pdf-text.json'),
+    text: JSON.stringify(json, null, 1) + '\n',
   };
 }

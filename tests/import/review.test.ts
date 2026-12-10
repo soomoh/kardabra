@@ -16,7 +16,7 @@ import {
   reviewGroups,
   withSuggestedNames,
 } from '../../src/import/review';
-import { feedbackEntriesFor } from '../../src/import/feedback';
+import { reportEntriesFor } from '../../src/import/feedback';
 import { StatementError, type ParsedStatement } from '../../src/parser';
 
 function file(
@@ -122,10 +122,9 @@ it('reports unreadable files, not understood skips', () => {
     [],
     [],
   );
-  const entries = feedbackEntriesFor(outcomes);
-  expect(entries.map((e) => [e.fileName, e.kind])).toEqual([
-    ['odd.csv', 'rejected'],
-    ['bug.csv', 'failed'],
+  expect(reportEntriesFor(outcomes)).toEqual([
+    { fileName: 'odd.csv', reason: 'no transaction table found' },
+    { fileName: 'bug.csv', reason: 'boom' },
   ]);
 });
 

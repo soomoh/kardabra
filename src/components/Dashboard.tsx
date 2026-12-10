@@ -7,10 +7,8 @@ import {
   getAllCycles,
   getAllTransactions,
   setCyclePaid,
-  putCard,
-  deleteCardCascade,
 } from '../db/db';
-import type { CardRecord, CycleRecord } from '../db/schema';
+import type { CycleRecord } from '../db/schema';
 import { sortDashboardCards, type CardWithCycle } from '../lib/sortCards';
 import { unpaidTotals } from '../lib/unpaidSummary';
 import { actionableCycle, cycleNeedsPayment } from '../lib/cycles';
@@ -127,25 +125,6 @@ function Dashboard({ navigate, notice }: DashboardProps) {
     bump();
   }
 
-  async function handleRename(card: CardRecord, nickname: string) {
-    await putCard(db, { ...card, nickname });
-    bump();
-  }
-
-  const deleting = useRef(new Set<string>());
-  async function handleDelete(cardId: string) {
-    if (deleting.current.has(cardId)) return;
-    deleting.current.add(cardId);
-    try {
-      await deleteCardCascade(db, cardId);
-    } finally {
-      deleting.current.delete(cardId);
-    }
-    // The focused Delete button goes with its tile; <main> keeps the place.
-    focusCardAction.current = cardId;
-    bump();
-  }
-
   if (entries === null) {
     return <p role="status">Loading…</p>;
   }
@@ -227,10 +206,6 @@ function Dashboard({ navigate, notice }: DashboardProps) {
                   if (cycle !== null)
                     void handleTogglePaid(card.id, cycle).catch(reportError);
                 }}
-                onRename={(nickname) =>
-                  void handleRename(card, nickname).catch(reportError)
-                }
-                onDelete={() => void handleDelete(card.id).catch(reportError)}
               />
             </li>
           ))}

@@ -217,12 +217,11 @@ function BackupSection({
   }
 
   return (
-    <section>
+    <section className="panel">
       <h2>Back up your data</h2>
       <p>
-        Make an encrypted backup to restore from or move to another device. PDF
-        unlock passwords encrypted and saved on this device will not be backed
-        up.
+        Make an encrypted backup to restore from or move to another device. It
+        includes your saved PDF passwords.
       </p>
 
       {offer !== null ? (
@@ -238,8 +237,14 @@ function BackupSection({
               ? 'This device already has a backup passphrase, so your backup will use it. Save this one instead.'
               : offer.kind === 'first'
                 ? 'Save your backup passphrase before you download. You’ll need it to restore this backup.'
-                : 'Here’s your new passphrase. Save it before you download a backup with it. Backups you’ve already made still open with the old one.'}
+                : 'Here’s your new passphrase. Save it before you download a backup with it.'}
           </p>
+          {offer.kind === 'change' && (
+            <p className="callout-note">
+              <strong className="warning-word">Warning:</strong> backups you
+              made before still need your old passphrase.
+            </p>
+          )}
           {/* Keyed, so "Copied." never sits beside words that weren't. */}
           <PassphraseBox key={offer.passphrase} passphrase={offer.passphrase} />
           <p className="callout-note">

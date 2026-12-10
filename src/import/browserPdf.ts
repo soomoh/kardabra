@@ -35,3 +35,8 @@ export const readPdfInBrowser: PdfReader = async (bytes, passwords) => {
   const { pdfjs, worker } = await load();
   return readPdfText(pdfjs, bytes, passwords, { worker });
 };
+
+/** The pdf.js version that read the files, recorded in a layout copy. */
+export async function pdfjsVersion(): Promise<string> {
+  return (await load()).pdfjs.version;
+}

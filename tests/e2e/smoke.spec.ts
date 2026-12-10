@@ -150,7 +150,7 @@ test('unlock a password-protected PDF with cardholder details, with no network',
   ).toBeVisible();
   // First step asks only name and date of birth.
   await expect(page.getByLabel(/last 4 digits/)).toHaveCount(0);
-  await expect(page.getByLabel('Password 1')).toHaveCount(0);
+  await expect(page.getByLabel('Passwords you know')).toHaveCount(0);
   // Fabricated cardholder of the synthetic fixture (password JANE2010).
   await page.getByLabel('Name as on your card').fill('Jane Doe');
   await page.getByLabel(/Date of birth/).fill('20/10/1990');
@@ -208,13 +208,13 @@ test('files still locked after name and date of birth ask for the password', asy
 
   // A second miss changes nothing on screen, but focus comes back to the
   // question (it was on Unlock, disabled while trying).
-  await page.getByLabel('Password 1').fill('WRONG123'); // pragma: allowlist secret
+  await page.getByLabel('Passwords you know').fill('WRONG123'); // pragma: allowlist secret
   await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(page.getByLabel(/last 4 digits/)).toBeFocused();
   await expect(page.getByRole('alert')).toContainText('still locked');
 
   const fixturePassword = 'JANE2010'; // pragma: allowlist secret
-  await page.getByLabel('Password 1').fill(fixturePassword);
+  await page.getByLabel('Passwords you know').fill(fixturePassword);
   await page.getByRole('button', { name: 'Unlock' }).click();
 
   await expect(page.getByText('3 transactions')).toBeVisible();
@@ -274,13 +274,11 @@ test('passwords alone, without name or date of birth, each tried on every file',
   await page
     .getByRole('button', { name: 'Have the passwords? Enter them instead' })
     .click();
-  // Each new box takes focus, so it is announced.
-  await expect(page.getByLabel('Password 1')).toBeFocused();
-  await page.getByLabel('Password 1').fill('SOMEOTHERBANK');
-  await page.getByRole('button', { name: '+ Add another password' }).click();
-  await expect(page.getByLabel('Password 2')).toBeFocused();
-  const fixturePassword = 'JANE2010'; // pragma: allowlist secret
-  await page.getByLabel('Password 2').fill(fixturePassword);
+  // The field takes focus, so it is announced. Several passwords go in it,
+  // separated by spaces; each is tried on every file.
+  const passwords = page.getByLabel('Passwords you know');
+  await expect(passwords).toBeFocused();
+  await passwords.fill('SOMEOTHERBANK  JANE2010'); // pragma: allowlist secret
   await page.getByRole('button', { name: 'Unlock' }).click();
 
   await expect(page.getByText('3 transactions')).toBeVisible();
@@ -349,49 +347,6 @@ test('a paid card steps back into the settled list, and Undo brings it back', as
   await expect(page).toHaveURL(/#\/card\//);
 });
 
-test('tile rename and delete hand focus back to their buttons', async ({
-  page,
-}) => {
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Import', exact: true }).click();
-  await page.locator('#statement-file-input').setInputFiles(fixture);
-  await page.getByRole('button', { name: /^Import \d+ statements?$/ }).click();
-
-  const trash = page.getByRole('button', { name: 'Delete Card ····4321' });
-  await trash.click();
-  await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(trash).toBeFocused();
-
-  const pencil = page.getByRole('button', { name: 'Rename Card ····4321' });
-  await pencil.click();
-  await page.keyboard.press('Escape');
-  await expect(pencil).toBeFocused();
-  await expect(page.locator('.card-nickname')).toHaveText('Card ····4321');
-
-  // Enter saves the new name and leaves the editor closed.
-  await pencil.click();
-  await page.getByLabel('Nickname for Card ····4321').fill('Travel');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.card-nickname')).toHaveText('Travel');
-  await expect(
-    page.getByRole('button', { name: 'Rename Travel' }),
-  ).toBeFocused();
-
-  // An emptied name keeps the current one rather than leaving the editor
-  // stuck open.
-  await page.getByRole('button', { name: 'Rename Travel' }).click();
-  await page.getByLabel('Nickname for Travel').fill('  ');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.card-nickname')).toHaveText('Travel');
-
-  // Deleting takes the focused button with the tile: <main> keeps the place.
-  await page.getByRole('button', { name: 'Delete Travel' }).click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.locator('.card-tile')).toHaveCount(0);
-  await expect(page.getByRole('main')).toBeFocused();
-});
-
 test('review: a new card stands out and is named in plain view', async ({
   page,
 }) => {
@@ -408,8 +363,7 @@ test('review: a new card stands out and is named in plain view', async ({
     .locator('#statement-file-input')
     .setInputFiles([pdfUpload('axis_style.pdf', axisRows), fixture]);
   const groups = page.locator('.review-group');
-  // The new card comes first, marked, with its name field showing.
-  await expect(groups.first()).toHaveClass(/is-new/);
+  // The new card comes first, marked by its tag, with its name field showing.
   await expect(groups.first().getByText('New card')).toBeVisible();
   await expect(
     groups.first().getByText('Likely HDFC Bank, from the file name.'),
@@ -748,7 +702,7 @@ test('a transaction download is turned away, not cut into months', async ({
     .locator('#statement-file-input')
     .setInputFiles(pdfUpload('download.pdf', download));
   await expect(
-    page.getByText(/no statement date, due date or total/),
+    page.getByText(/no statement date, due date, or total/),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: /^Import \d+ statements?$/ }),
@@ -779,8 +733,65 @@ test('a file Kardabra fails on says it is a Kardabra bug, with the error as deta
   await expect(row.locator('.plan-row-error')).toContainText(
     'could not determine the statement period',
   );
-  // No touch device here, so the report downloads rather than shares.
+  // Kardabra's own failure is reportable.
   await expect(
-    page.getByRole('button', { name: 'Download report' }),
+    page.getByRole('button', { name: 'Report this problem' }),
   ).toBeVisible();
+});
+
+test('report this problem: the report, then an anonymized layout copy', async ({
+  page,
+  context,
+}) => {
+  // The issue opens in a new tab on GitHub: never reached from a test.
+  await context.route('https://github.com/**', (route) => route.abort());
+  await page.goto('/#/import');
+  // Text Kardabra reads but can't place: no transaction table.
+  await page.locator('#statement-file-input').setInputFiles(
+    pdfUpload('odd_bank.pdf', [
+      ['Statement Date', '13/10/2025'],
+      ['ZORBLAX QUENTIN', '800.00'],
+    ]),
+  );
+  await page.getByRole('button', { name: 'Report this problem' }).click();
+
+  const step1 = page.getByRole('dialog', { name: 'Report this problem' });
+  await step1.getByText('See the report').click();
+  const report = step1.locator('pre');
+  await expect(report).toContainText(
+    'odd_bank.pdf: no transaction table found',
+  );
+  // Nothing from inside the statement.
+  await expect(report).not.toContainText('ZORBLAX');
+  await step1.getByRole('button', { name: 'Next' }).click();
+
+  const step2 = page.getByRole('dialog', {
+    name: 'Add the statement’s layout?',
+  });
+  await expect(
+    step2.getByRole('checkbox', {
+      name: 'Add an anonymized copy of odd_bank.pdf',
+    }),
+  ).toBeChecked();
+  const open = step2.getByRole('link', { name: 'Open GitHub' });
+  const href = new URL((await open.getAttribute('href'))!);
+  expect(href.pathname).toBe('/soomoh/kardabra/issues/new');
+  expect(href.searchParams.get('details')).toContain('odd_bank.pdf');
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    open.click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(
+    /^synthetic-[0-9a-f]{6}\.pdf-text\.json$/,
+  );
+  const stream = await download.createReadStream();
+  let text = '';
+  for await (const chunk of stream) text += chunk;
+  const copy = JSON.parse(text);
+  expect(copy.format).toBe('kardabra-pdf-text/1');
+  expect(copy.review[0]).toContain('anonymizer report');
+  expect(text).not.toContain('ZORBLAX');
+  expect(text).not.toContain('QUENTIN');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

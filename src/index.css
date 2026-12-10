@@ -25,6 +25,10 @@ body {
   margin: 0;
   -webkit-font-smoothing: antialiased;
 }
+/* Author styles (a button's inline-flex) would otherwise beat the attribute. */
+[hidden] {
+  display: none !important;
+}
 
 h1,
 h2,
@@ -251,6 +255,9 @@ a {
   align-content: start;
   row-gap: var(--s4);
   padding-bottom: var(--s7);
+  /* The badge's box grows while it turns; clip (not hidden) keeps sticky
+     working and stops a sideways scrollbar flashing during the opening. */
+  overflow-x: clip;
 }
 .app-main > *,
 .page > * {
@@ -912,10 +919,8 @@ input[type='number']::-webkit-inner-spin-button {
   border-radius: var(--r-tile) var(--r-tile) var(--r-tile) var(--r-tight);
 }
 /* Everything else on the tile sits above the open layer. */
-.card-tile .tile-actions,
 .card-tile .card-action,
 .card-tile .tile-link,
-.card-tile input,
 .card-tile button {
   position: relative;
   z-index: 1;
@@ -923,10 +928,6 @@ input[type='number']::-webkit-inner-spin-button {
 .tile-actions {
   display: flex;
   align-items: center;
-}
-.card-tile .icon-button {
-  width: var(--control-sm);
-  height: var(--control-sm);
 }
 .card-nickname a {
   text-wrap: pretty;
@@ -1809,8 +1810,10 @@ div.cost-row > span:first-child {
   text-align: right;
 }
 .cost-row > .table-scroll,
-.cost-row > .merchant-name {
+.cost-row > .merchant-renames {
   padding: 0 var(--s3) var(--s3);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 .money-in {
   color: var(--ok);
@@ -1833,11 +1836,6 @@ div.cost-row > span:first-child {
   border-radius: inherit;
   background: var(--primary);
 }
-.merchant-name {
-  display: grid;
-  gap: var(--s2);
-  justify-items: start;
-}
 .merchant-renames {
   display: grid;
   gap: var(--s1);
@@ -1853,8 +1851,35 @@ div.cost-row > span:first-child {
 .bank-name {
   font-weight: 650;
 }
-.merchant-name-hint {
+/* Renaming the list: a name field per merchant, Save for all of them. */
+.rename-list {
+  display: grid;
+  gap: var(--s3);
+}
+.rename-list ul {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rename-list li {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s2);
+  border-radius: var(--r-row);
+  background: var(--inset);
+}
+.rename-list li > input[type='text'] {
+  max-width: 28rem;
+}
+.restore-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding-left: var(--s2);
   font-size: var(--text-sm);
+  cursor: pointer;
 }
 
 /* Credit used: a ring per card in its colour; the % red past 30%. */
@@ -2268,122 +2293,93 @@ div.cost-row > span:first-child {
   .link-button,
   .back-link,
   .card-open,
-  .tile-link {
+  .tile-link,
+  .insights-link a,
+  .cost-row > summary,
+  .file-summary summary,
+  .review-statements > summary,
+  .segmented label,
+  .legend-chip {
     min-height: var(--control);
   }
-  .tile-link {
+  .link-button,
+  .tile-link,
+  .insights-link a,
+  .file-summary summary {
     display: inline-flex;
     align-items: center;
   }
 }
 
-/* ---------- Old names ----------
- * Screens not yet restyled still read the previous brand's token names;
- * each maps to its nearest role in the new palette. This block shrinks as
- * each screen is restyled and goes when the last one is. */
-:root {
-  --paper: var(--page-bg);
-  --surface: var(--panel);
-  --ink-muted: var(--ink-2);
-  --line: var(--outline-variant);
-  --line-strong: var(--outline);
-  --primary-hover: var(--primary);
-  --attention: var(--needs-strong);
-  --attention-ink: var(--on-warn-container);
-  --attention-bg: var(--warn-container);
-  --danger: var(--error);
-  --focus: var(--primary-ink);
-  --tooltip-shadow: var(--tint-shadow);
-  --font-body: var(--font-ui);
-  --font-display: var(--font-head);
-  --space-2xs: var(--s1);
-  --space-xs: var(--s2);
-  --space-sm: var(--s3);
-  --space-md: var(--s4);
-  --space-lg: var(--s5);
-  --space-xl: 2.5rem;
-  --space-2xl: 4rem;
-  --radius-sm: 0.5rem;
-  --radius-md: var(--r-row);
-  --radius-lg: var(--r-tile);
-  --radius-full: var(--r-full);
-  --text-4xl: 2.5rem;
-  --control-height: 40px;
-  --control-height-lg: var(--control);
-  --control-height-sm: 32px;
-  --control-height-xs: 28px;
-  --dur: var(--effects-ms);
-  --ease: var(--effects);
-  --chart-surface: var(--panel);
-  --series-1: var(--card-1);
-  --series-2: var(--card-2);
-  --series-3: var(--card-3);
-  --series-4: var(--card-4);
-  --series-5: var(--card-1);
-  --series-6: var(--card-2);
-  --series-7: var(--card-3);
-  --series-8: var(--card-4);
-  --series-other: var(--outline);
+/* ---------- Import ---------- */
+
+.import-page .panel {
+  max-width: 44rem;
+}
+.import-page .review .panel,
+.import-page .dropzone,
+.import-page .reading {
+  max-width: none;
 }
 
-/* --- Import --- */
-
+/* The drop panel: one picture, the words, the one button. */
 .dropzone {
-  margin: var(--space-md) 0;
-  padding: var(--space-xl) var(--space-md);
-  border: 2px dashed var(--line-strong);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  display: grid;
+  justify-items: center;
+  gap: var(--s3);
+  padding: var(--s6) var(--s5);
+  box-shadow: inset 0 0 0 2px var(--outline-variant);
+  color: var(--ink);
   text-align: center;
   transition:
-    background-color var(--dur) var(--ease),
-    border-color var(--dur) var(--ease);
+    background-color var(--effects-ms) var(--effects),
+    box-shadow var(--effects-ms) var(--effects);
 }
-.dropzone.is-dragover {
-  border-color: var(--primary-ink);
-  border-style: solid;
-  background: var(--attention-bg);
+.dropzone svg {
+  color: var(--primary-ink);
 }
 .dropzone p {
-  margin: 0 0 var(--space-sm);
-}
-.plan-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.plan-row {
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-.plan-row-file {
-  margin-bottom: var(--space-2xs);
   font-weight: 650;
-  overflow-wrap: anywhere;
 }
-.plan-row-details {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs) var(--space-md);
-  color: var(--ink-muted);
+.dropzone.is-dragover {
+  background: var(--field-plum);
+  box-shadow: inset 0 0 0 3px var(--on-field-plum);
+  color: var(--on-field-plum);
 }
-.plan-row-error {
-  flex-basis: 100%;
-  font-size: var(--text-sm);
+.dropzone.is-dragover svg {
+  color: inherit;
 }
+
+.reading {
+  display: grid;
+  justify-items: center;
+  gap: var(--s3);
+  padding: var(--s6) var(--s5);
+  font-weight: 650;
+}
+/* A round progress bar: the brand on its container. */
+.meter {
+  width: min(100%, 24rem);
+  height: 12px;
+  overflow: hidden;
+  border-radius: var(--r-full);
+  background: var(--inset);
+}
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width var(--effects-ms) var(--effects);
+}
+
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2xs);
+  gap: var(--s1);
   color: var(--ink);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 650;
 }
 .field input {
   font-size: var(--text-base);
@@ -2392,46 +2388,27 @@ div.cost-row > span:first-child {
 
 .export-since {
   max-width: 16rem;
-  margin-block-end: var(--space-sm);
-}
-.export-since + .muted {
-  margin-block-start: 0;
 }
 
+.unlock-panel {
+  display: grid;
+  gap: var(--s4);
+}
 .password-form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
-  max-width: 26rem;
+  gap: var(--s4);
 }
 .password-form label {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2xs);
+  gap: var(--s1);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 650;
 }
 .password-form input {
-  min-height: var(--control-height-lg);
   font-size: var(--text-base);
   font-weight: 400;
-}
-.password-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-.password-list legend {
-  padding: 0;
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.password-list p {
-  margin: 0;
-  font-size: var(--text-sm);
 }
 .password-form .link-button {
   align-self: flex-start;
@@ -2440,29 +2417,25 @@ div.cost-row > span:first-child {
 .password-form .remember {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-sm);
+  gap: var(--s3);
 }
 .password-form .remember input {
   flex: none;
-  min-height: 0;
 }
 .password-form .remember label {
+  font-size: var(--text-md);
   cursor: pointer;
 }
 .password-form .remember .field-hint {
-  margin: var(--space-2xs) 0 0;
+  margin-top: 2px;
 }
 
 /* Page headings take focus from script when a step changes; no ring. */
 h1[tabindex='-1']:focus {
   outline: none;
 }
-.lede {
-  max-width: 40rem;
-  margin: 0 0 var(--space-lg);
-}
 .field-hint {
-  color: var(--ink-muted);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   font-weight: 400;
 }
@@ -2470,78 +2443,52 @@ h1[tabindex='-1']:focus {
   width: 6rem;
 }
 .plain-list {
-  margin: var(--space-xs) 0 0;
-  padding-left: var(--space-lg);
+  margin: var(--s2) 0 0;
+  padding-left: var(--s5);
 }
 
-/* Anything that needs the user's answer: set apart from the list around it. */
+/* Anything that needs the user's answer: the warn container, no edge. */
 .callout {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
-  padding: var(--space-md);
-  border: 2px solid var(--attention);
-  border-radius: var(--radius-md);
-  background: var(--attention-bg);
-  color: var(--attention-ink);
-}
-.callout p {
-  margin: 0;
-  font-weight: 600;
+  gap: var(--s3);
+  padding: var(--s4);
+  border-radius: var(--r-row);
+  background: var(--warn-container);
+  color: var(--on-warn-container);
 }
 .callout label,
-.callout .field {
-  color: var(--ink);
-}
+.callout .field,
 .callout .field-hint {
-  color: var(--attention-ink);
+  color: inherit;
 }
 .callout .field-hint.error-text {
-  color: var(--danger);
+  color: var(--error);
 }
 
-.file-summary {
-  margin-top: var(--space-lg);
-}
-.file-summary summary {
-  cursor: pointer;
-  transition: color var(--dur) var(--ease);
-}
-.file-summary summary:hover {
-  color: var(--ink);
-}
 .file-summary summary {
   min-height: 1.5rem;
-  color: var(--ink-muted);
-  font-weight: 600;
+  font-weight: 650;
+  cursor: pointer;
 }
 
-/* Import review: one collapsible group per card. */
+/* Import review: one panel per card. */
 .review-group {
-  margin-bottom: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  margin-bottom: var(--s3);
 }
-/* Always visible: the card's name and, for a new card, its badge. */
+/* Always visible: the card's name and, for a new card, its tag. */
 .review-group-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-xs);
-  min-height: var(--control-height);
-}
-/* A new card stands out from the cards already on the dashboard: it is
-   the one moment to name it. */
-.review-group.is-new {
-  border: 2px solid var(--attention);
+  gap: var(--s2) var(--s3);
+  margin-bottom: var(--s3);
 }
 .review-group-head .badge {
   flex: none;
 }
 .name-field {
-  margin-bottom: var(--space-sm);
+  margin-bottom: var(--s3);
 }
 .name-field input {
   max-width: 24rem;
@@ -2550,16 +2497,11 @@ h1[tabindex='-1']:focus {
 .review-statements > summary {
   display: flex;
   align-items: center;
-  gap: var(--space-xs);
-  min-height: var(--control-height);
-  color: var(--ink-muted);
-  font-weight: 600;
+  gap: var(--s2);
+  min-height: var(--control-sm);
+  font-weight: 650;
   list-style: none;
   cursor: pointer;
-  transition: color var(--dur) var(--ease);
-}
-.review-statements > summary:hover {
-  color: var(--ink);
 }
 .review-statements > summary::before {
   content: '';
@@ -2568,7 +2510,7 @@ h1[tabindex='-1']:focus {
   border-right: 2px solid currentColor;
   border-bottom: 2px solid currentColor;
   transform: rotate(-45deg);
-  transition: transform var(--dur) var(--ease);
+  transition: transform var(--spatial-fast-ms) var(--spatial-fast);
 }
 .review-statements[open] > summary::before {
   transform: rotate(45deg);
@@ -2577,30 +2519,48 @@ h1[tabindex='-1']:focus {
   display: none;
 }
 .review-statements[open] > summary {
-  margin-bottom: var(--space-xs);
-}
-/* A group titled outside a <summary> gets the summary's spacing. */
-.review-group-heading.review-group-title {
-  margin-bottom: var(--space-sm);
-  padding: var(--space-2xs) 0;
+  margin-bottom: var(--s2);
 }
 .review-group-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 650;
+  font-size: var(--text-xl);
 }
 .review-group .callout {
-  margin-bottom: var(--space-sm);
+  margin-bottom: var(--s3);
 }
-.review-group .plan-row {
-  background: var(--paper);
+.plan-list {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
+/* One rounded row per file, as the card page's statements. */
 .plan-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-xs);
+  gap: var(--s2) var(--s3);
+  padding: var(--s3) var(--s2) var(--s3) var(--s4);
+  border-radius: var(--r-row);
+  background: var(--inset);
+}
+.plan-row-main {
+  flex: 1;
+  min-width: 0;
+}
+.plan-row-file {
+  font-weight: 650;
+}
+.plan-row-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.plan-row-error {
+  flex-basis: 100%;
 }
 .row-question {
   flex-basis: 100%;
@@ -2608,23 +2568,112 @@ h1[tabindex='-1']:focus {
 .row-question:not(.callout) select {
   max-width: 24rem;
 }
-.plan-row-main {
-  flex: 1;
-  min-width: 0;
-}
 .plan-row-note {
-  margin: var(--space-2xs) 0 0;
-  color: var(--ink-muted);
+  margin-top: var(--s1);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .plan-row.skipped .plan-row-file {
-  color: var(--ink-muted);
+  color: var(--ink-2);
+}
+/* Files Kardabra couldn't read: a quieter panel, set apart from the cards. */
+.review-unreadable {
+  background: var(--inset);
+}
+.review-unreadable .plan-row {
+  background: var(--panel);
+}
+.review-unreadable .plan-row > svg,
+.plan-row-failed {
+  flex: none;
+  color: var(--ink-2);
+}
+.plan-row-failed {
+  display: inline-flex;
+  color: var(--error);
 }
 .report-offer {
-  margin-top: var(--space-sm);
+  margin-top: var(--s3);
 }
-.report-offer p {
-  margin: 0 0 var(--space-xs);
+
+/* ---------- Report this problem ---------- */
+
+.report-dialog {
+  width: min(32rem, calc(100% - 2 * var(--gutter)));
+  max-height: calc(100% - 2 * var(--s5));
+  padding: var(--s5);
+  border: 0;
+  border-radius: var(--r-panel) var(--r-panel) var(--r-panel) var(--r-tight);
+  background: var(--panel);
+  box-shadow: var(--tint-shadow);
+  color: var(--ink);
+}
+.report-dialog[open] {
+  display: grid;
+  gap: var(--s4);
+}
+.report-dialog::backdrop {
+  background: color-mix(in oklab, var(--ink) 40%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .report-dialog[open] {
+    animation: rise var(--spatial-fast-ms) var(--spatial-fast) both;
+  }
+}
+.report-text summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.report-text pre {
+  margin: var(--s2) 0 0;
+  padding: var(--s3) var(--s4);
+  overflow-x: auto;
+  border-radius: var(--r-row);
+  background: var(--inset);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+}
+.report-via,
+.report-copies {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.report-via legend {
+  margin-bottom: var(--s3);
+  padding: 0;
+  font-weight: 650;
+}
+.report-via label,
+.report-copies label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  cursor: pointer;
+}
+.report-via label > span {
+  display: grid;
+  font-weight: 650;
+}
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+/* A link that opens elsewhere, drawn as the filled primary pill. */
+.button-link.primary {
+  background: var(--primary);
+  box-shadow: none;
+  color: var(--on-primary);
+}
+.button-link.primary:hover {
+  background: color-mix(in oklab, var(--primary) 90%, var(--on-primary));
+}
+.totals-warning button {
+  margin-top: var(--s2);
 }
 
 /* Import stays in view however long the list: the review isn't done until
@@ -2633,47 +2682,66 @@ h1[tabindex='-1']:focus {
   position: sticky;
   bottom: 0;
   z-index: 2;
-  margin: var(--space-md) 0 0;
-  padding: var(--space-sm) var(--space-md);
-  border-top: 1px solid var(--line);
-  background: var(--paper);
-}
-.review-actions p {
-  margin: 0 0 var(--space-xs);
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s3);
+  padding: var(--s3) 0;
+  background: var(--page-bg);
 }
 .review-buttons {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: var(--space-xs);
+  gap: var(--s2);
 }
 
-/* --- Your data page: short sections of prose, kept to a readable measure. */
+/* ---------- Your data ---------- */
+
+.data-page .panel {
+  display: grid;
+  align-content: start;
+  gap: var(--s3);
+}
+.data-page .panel > h2 {
+  margin-bottom: 0;
+}
 .data-page p {
   max-width: 65ch;
 }
-.data-page section {
-  margin-top: var(--space-xl);
+.small {
+  font-size: var(--text-sm);
+}
+/* Two panels of the same kind share a row on a wide screen; one stretches
+   to the other's height. */
+.panel-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--s4);
 }
 /* An empty live region waits for news without taking up a line. */
 .data-page p:empty {
-  margin: 0;
+  display: none;
 }
-/* Your data page: anything that appears after an action is framed, so it
-   reads as new, not as part of the page. Steps waiting on an answer are
-   callouts; results are notices (no dismiss: they go with the next action);
-   errors use the error frame. */
+/* Anything that appears after an action is framed, so it reads as new:
+   steps waiting on an answer are callouts, results are notices (no
+   dismiss: they go with the next action), errors use the error frame. */
 .inline-notice {
-  padding: var(--space-sm) var(--space-md);
+  padding: var(--s3) var(--s4);
 }
-/* The frame hugs its text (whose paragraphs are capped at 65ch), so a
-   short result doesn't sit in a wide, half-empty box. */
-.inline-notice,
 .data-page .callout,
 .data-page .error-banner {
-  width: fit-content;
-  max-width: 100%;
-  margin: var(--space-sm) 0 var(--space-md);
+  margin: 0;
+}
+/* A step that can't be undone: the error container, not the warning one. */
+.callout.danger-callout {
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+/* Its one button that can't be undone is filled, so it reads on the red. */
+.danger-callout button.danger:not(:disabled) {
+  background: var(--error);
+  box-shadow: none;
+  color: var(--on-error);
 }
 /* Focused from script when they appear; the frame already marks them. */
 .inline-notice:focus,
@@ -2682,125 +2750,35 @@ h1[tabindex='-1']:focus {
   outline: none;
 }
 /* Callout text is bold for the question; the advice under it isn't. */
+.callout > p:first-child {
+  font-weight: 650;
+}
 .callout .callout-note {
   font-weight: 400;
+}
+.warning-word {
+  color: var(--error);
 }
 .passphrase-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-sm);
-  margin: 0;
+  gap: var(--s2) var(--s3);
 }
 .data-page .copy-status {
   flex-basis: 100%;
-  margin: 0;
-}
-/* Waiting for news it stays in the row (so it's announced when it fills)
-   but takes no line of its own. */
-.data-page .copy-status:empty {
-  flex-basis: 0;
+  font-size: var(--text-sm);
 }
 /* Big enough to copy by hand from a phone; one click selects all of it. */
 .data-page .passphrase {
-  margin: 0;
-  padding: var(--space-xs) var(--space-sm);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  font-size: var(--text-lg);
-  font-weight: 600;
-  word-spacing: 0.25em;
+  flex-basis: 100%;
+  font: 800 var(--text-2xl) / 1.25 var(--font-head);
+  word-spacing: 0.3em;
   user-select: all;
 }
+
 /* A table never widens the page: if it can't fit, it scrolls inside its
    own panel. */
 .table-scroll {
   overflow-x: auto;
-}
-.txn-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.txn-table th,
-.txn-table td {
-  padding: var(--space-xs) var(--space-sm);
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-}
-/* Text lines up with the headings and panel edges, not 12px inside. */
-.txn-table th:first-child,
-.txn-table td:first-child {
-  padding-left: 0;
-}
-.txn-table th:last-child,
-.txn-table td:last-child {
-  padding-right: 0;
-}
-.txn-table th,
-.txn-table .nowrap {
-  white-space: nowrap;
-  overflow-wrap: normal;
-}
-/* Date and amount shrink to their content; payee takes the rest. */
-.txn-table td.nowrap,
-.txn-table td.num {
-  width: 1%;
-}
-.txn-table th {
-  color: var(--ink-muted);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.txn-table .num {
-  text-align: right;
-  white-space: nowrap;
-  overflow-wrap: normal;
-}
-/* Purchases stay in ink; only money coming back is coloured (it also
-   carries a + sign, so colour is never the only cue). */
-/* --- Touch --- */
-
-/* Fingers need 44px (Apple/WCAG AAA guidance); a mouse doesn't, so the
-   desktop keeps its tighter 40px/32px controls. */
-@media (max-width: 30rem), (pointer: coarse) {
-  button,
-  input[type='text'],
-  input[type='password'],
-  input[type='number'],
-  input[type='date'],
-  select,
-  .app-nav a,
-  .link-button,
-  .back-link,
-  .card-open,
-  .tile-link,
-  .insights-link a,
-  .cost-row > summary,
-  .file-summary summary,
-  .review-statements > summary {
-    min-height: var(--control-height-lg);
-  }
-  .link-button,
-  .back-link,
-  .tile-link,
-  .insights-link a {
-    display: inline-flex;
-    align-items: center;
-  }
-  .icon-button,
-  .theme-toggle label {
-    width: var(--control-height-lg);
-    height: var(--control-height-lg);
-  }
-  .segmented label {
-    min-height: var(--control-height-lg);
-  }
-  .legend-chip {
-    min-height: var(--control-height-lg);
-  }
-  .file-summary summary {
-    display: flex;
-    align-items: center;
-  }
 }

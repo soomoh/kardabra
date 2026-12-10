@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import type { CardRecord, CycleRecord } from '../db/schema';
 import Money from './Money';
 import CardSwatch from './CardSwatch';
@@ -6,7 +5,7 @@ import { dueStatus } from '../lib/dueStatus';
 import { cycleNeedsPayment } from '../lib/cycles';
 import { todayISO } from '../lib/dates';
 import { routeHash } from '../lib/route';
-import { FlagIcon, PencilIcon, TrashIcon } from './icons';
+import { FlagIcon } from './icons';
 
 interface CardTileProps {
   card: CardRecord;
@@ -17,23 +16,13 @@ interface CardTileProps {
    * most urgent unpaid card). */
   primary: boolean;
   onTogglePaid: () => void;
-  onRename: (nickname: string) => void;
-  onDelete: () => void;
 }
-
-/** The tile's own little state machine (same pattern as ImportPage's
- * ImportState): renaming and confirming-delete are modes the whole tile
- * is in, not independent booleans that could both be true. */
-type TileMode =
-  | { kind: 'normal' }
-  | { kind: 'renaming'; draft: string }
-  | { kind: 'confirming-delete' };
 
 /** One card's tile on the dashboard. A thin declarative shell — every
  * decision about what to say (`formatINR`, `dueStatus`) is made by a
  * tested pure function elsewhere; this component just arranges the
- * results. Rename/delete mutations are the parent's job (props down,
- * events up); the tile only owns which mode it's displaying.
+ * results. Rename and delete live on the card page, not here (the
+ * approved dashboard has no per-tile edit controls).
  *
  * What the tile deliberately does NOT show: the card's last-4 digits and
  * the statement minimum-due. Both are unavailable for some banks (some
@@ -48,68 +37,12 @@ function CardTile({
   statementsToCheck,
   primary,
   onTogglePaid,
-  onRename,
-  onDelete,
 }: CardTileProps) {
-  const [mode, setMode] = useState<TileMode>({ kind: 'normal' });
   const status = cycle === null ? null : dueStatus(todayISO(), cycle);
-  const renameButton = useRef<HTMLButtonElement>(null);
-  const deleteButton = useRef<HTMLButtonElement>(null);
-  // Leaving a mode unmounts the focused control: hand focus back to the
-  // button that opened it. Which one, not the element: the delete button
-  // isn't mounted while its confirmation shows.
-  const returnFocusTo = useRef<'rename' | 'delete' | null>(null);
-  // Escape cancels; the blur that can follow must not save the draft.
-  const cancelled = useRef(false);
-  useEffect(() => {
-    if (mode.kind !== 'normal' || returnFocusTo.current === null) return;
-    const target =
-      returnFocusTo.current === 'rename' ? renameButton : deleteButton;
-    target.current?.focus();
-    returnFocusTo.current = null;
-  }, [mode.kind]);
-
-  function leave(to: 'rename' | 'delete' | null) {
-    returnFocusTo.current = to;
-    setMode({ kind: 'normal' });
-  }
-
-  /** `from`: the opener to refocus — null when the save came from focus
-   * moving elsewhere, which must stay where the user put it. */
-  function saveRename(from: 'rename' | null) {
-    if (mode.kind !== 'renaming' || cancelled.current) return;
-    const trimmed = mode.draft.trim();
-    // A card must keep some name: an emptied box keeps the current one.
-    if (trimmed !== '') onRename(trimmed);
-    leave(from);
-  }
-
-  if (mode.kind === 'confirming-delete') {
-    return (
-      <div className="card-tile">
-        <div className="card-tile-header">
-          <h2 className="card-nickname">Delete {card.nickname}?</h2>
-        </div>
-        <p className="card-min-due">
-          Removes its statements, transactions, and saved passwords from this
-          device.
-        </p>
-        <div className="import-actions card-action">
-          <button className="danger" onClick={() => onDelete()}>
-            Delete
-          </button>
-          {/* Focus lands on the safe choice. */}
-          <button autoFocus onClick={() => leave('delete')}>
-            Cancel
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   // Not a clickable <div>: the card's name is a real link, stretched over
   // the tile in CSS (.card-open::after) so a click anywhere opens it. The
-  // other buttons sit above that layer, siblings rather than nested.
+  // tile's button sits above that layer, a sibling rather than nested.
   // A bill not known to be paid (due over a month ago, no newer
   // statement) gets its own look: never calm, never green.
   const estimated =
@@ -123,57 +56,15 @@ function CardTile({
       data-tone={status?.stale ? 'unknown-stale' : undefined}
     >
       <div className="card-tile-header">
-        {mode.kind === 'renaming' ? (
-          <input
-            type="text"
-            value={mode.draft}
-            onChange={(e) =>
-              setMode({ kind: 'renaming', draft: e.target.value })
-            }
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') e.preventDefault(); // see useReturnFocus
-              if (e.key === 'Enter') saveRename('rename');
-              if (e.key === 'Escape') {
-                cancelled.current = true;
-                leave('rename');
-              }
-            }}
-            onBlur={() => saveRename(null)}
-            aria-label={`Nickname for ${card.nickname}`}
-            autoFocus
-          />
-        ) : (
-          <h2 className="card-nickname">
-            <CardSwatch card={card} big />
-            <a
-              className="card-open"
-              href={routeHash({ name: 'card', cardId: card.id })}
-            >
-              {card.nickname}
-            </a>
-          </h2>
-        )}
-        <span className="tile-actions">
-          <button
-            className="icon-button"
-            aria-label={`Rename ${card.nickname}`}
-            ref={renameButton}
-            onClick={() => {
-              cancelled.current = false;
-              setMode({ kind: 'renaming', draft: card.nickname });
-            }}
+        <h2 className="card-nickname">
+          <CardSwatch card={card} big />
+          <a
+            className="card-open"
+            href={routeHash({ name: 'card', cardId: card.id })}
           >
-            <PencilIcon />
-          </button>
-          <button
-            className="icon-button"
-            ref={deleteButton}
-            aria-label={`Delete ${card.nickname}`}
-            onClick={() => setMode({ kind: 'confirming-delete' })}
-          >
-            <TrashIcon />
-          </button>
-        </span>
+            {card.nickname}
+          </a>
+        </h2>
       </div>
 
       {/* What the figure is: the bill, or (when the statement printed no

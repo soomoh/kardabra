@@ -76,15 +76,17 @@ function YourDataPage() {
   }
 
   return (
-    <div className="data-page">
-      <h1>Your data</h1>
-      <p className="lede">
-        Kardabra keeps everything in this browser, on this device. Nothing is
-        uploaded: there’s no server, and the app blocks itself from connecting
-        to the internet.
-      </p>
+    <div className="page data-page">
+      <header className="page-field" data-tone="gold">
+        <div className="field-body">
+          <h1>Your data</h1>
+          <p className="lede">
+            Kardabra keeps everything in this browser, on this device.
+          </p>
+        </div>
+      </header>
 
-      <section>
+      <section className="panel">
         <h2>What’s stored here</h2>
         <p role={loaded === null ? 'status' : undefined}>
           {counts === null
@@ -93,78 +95,82 @@ function YourDataPage() {
               ? 'Kardabra couldn’t read what’s stored just now.'
               : counts.cards + counts.statements + counts.transactions === 0
                 ? 'Nothing yet.'
-                : `${plural(counts.cards, 'card')}, ${plural(counts.statements, 'statement')} and ${plural(counts.transactions, 'transaction')}.`}
+                : `${plural(counts.cards, 'card')}, ${plural(counts.statements, 'statement')}, and ${plural(counts.transactions, 'transaction')}.`}
         </p>
-        <p className="muted">
-          It’s stored as it is, not encrypted: anyone who can use this browser
-          on this device can see it.
+        <p className="small muted">
+          This data is not encrypted. Anyone with access to this browser on this
+          device can see it.
         </p>
       </section>
 
       {/* The demo holds nothing worth keeping, and a restore would strand
           real data on the demo site. */}
       {!IS_DEMO && (
-        <>
+        <div className="panel-pair">
           <BackupSection
             hasData={loaded && loaded.cards + loaded.statements > 0}
           />
           <RestoreSection current={loaded} />
-        </>
+        </div>
       )}
-      <ExportSection hasData={loaded && loaded.transactions > 0} />
-
-      {loaded !== null && (
-        <section>
-          <h2>Saved PDF passwords</h2>
-          {loaded.savedPasswords > 0 ? (
-            <>
-              <p>
-                {loaded.savedPasswords === 1
-                  ? '1 card has a saved password.'
-                  : `${loaded.savedPasswords} cards have a saved password.`}{' '}
-                They’re encrypted, work only in this browser, and never leave
-                it.
-              </p>
-              <div className="import-actions">
-                <button
-                  onClick={() => void forgetPasswords().catch(reportError)}
-                >
-                  Forget saved passwords
-                </button>
+      <div className="panel-pair">
+        <ExportSection hasData={loaded && loaded.transactions > 0} />
+        {loaded !== null && (
+          <section className="panel">
+            <h2>Saved PDF passwords</h2>
+            {loaded.savedPasswords > 0 ? (
+              <>
+                <p>
+                  {loaded.savedPasswords === 1
+                    ? '1 card has a saved password.'
+                    : `${loaded.savedPasswords} cards have a saved password.`}{' '}
+                  {IS_DEMO
+                    ? 'They’re encrypted.'
+                    : 'They’re encrypted and kept in your backups.'}
+                </p>
+                <div className="import-actions">
+                  <button
+                    onClick={() => void forgetPasswords().catch(reportError)}
+                  >
+                    Forget saved passwords
+                  </button>
+                </div>
+              </>
+            ) : forgotten ? (
+              <div
+                ref={forgottenNote}
+                tabIndex={-1}
+                role="status"
+                className="notice inline-notice"
+              >
+                <p>
+                  Forgotten. The next locked statement will ask for its
+                  password.
+                </p>
               </div>
-            </>
-          ) : forgotten ? (
-            <div
-              ref={forgottenNote}
-              tabIndex={-1}
-              role="status"
-              className="notice inline-notice"
-            >
+            ) : (
               <p>
-                Forgotten. The next locked statement will ask for its password.
+                None saved. When you unlock a statement, you can choose to
+                remember its password on this device.
               </p>
-            </div>
-          ) : (
-            <p>
-              None saved. When you unlock a statement, you can choose to
-              remember its password on this device.
-            </p>
-          )}
-        </section>
-      )}
+            )}
+          </section>
+        )}
+      </div>
 
-      <section>
+      <section className="panel">
         <h2>Erase everything</h2>
         <p>
-          Removes every card, statement, transaction and saved password from
-          this device, forgets the backup passphrase, and resets the theme.
+          Removes every card, statement, transaction, and saved password from
+          this device. Your backup files still open with the passphrase you
+          saved.
         </p>
         {confirmingErase ? (
-          <div className="delete-confirm callout">
+          <div className="delete-confirm callout danger-callout">
             <p id="erase-warning">
-              There is no undo. Importing the statement files again brings the
-              statements back, but not what you changed: names, due days and
-              bills marked paid.
+              There is no undo. Re-importing the statement files brings them
+              back, but changes you made to names, due days, merchant names, and
+              bills marked paid will be lost.
             </p>
             <div className="import-actions">
               <button

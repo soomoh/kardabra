@@ -73,13 +73,9 @@ function ExportSection({ hasData }: { hasData: boolean | null }) {
   }
 
   return (
-    <section>
+    <section className="panel">
       <h2>Export transactions</h2>
-      <p>
-        Download your card transactions as a CSV file, for a spreadsheet or an
-        accounting app such as hledger. The file isn’t encrypted, so keep it
-        somewhere private.
-      </p>
+      <p>Download your card transactions as a CSV file.</p>
 
       {result?.kind === 'made' && (
         <div
@@ -103,7 +99,7 @@ function ExportSection({ hasData }: { hasData: boolean | null }) {
         >
           <p>
             No transactions from {formatDateLabel(result.since)} on. Choose an
-            earlier date, or clear it to export everything.
+            earlier date, or leave blank to export everything.
           </p>
         </div>
       )}
@@ -144,7 +140,7 @@ function ExportSection({ hasData }: { hasData: boolean | null }) {
               }}
             />
           </label>
-          <p id="export-since-hint" className="muted">
+          <p id="export-since-hint" className="field-hint">
             Leave it empty to export every transaction.
           </p>
           <div className="import-actions">

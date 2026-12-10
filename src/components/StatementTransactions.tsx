@@ -173,6 +173,7 @@ function StatementTransactions({
         summary={statement}
         transactions={transactions}
         skippedRows={statement.skippedRows ?? 0}
+        fileName={statement.fileName}
       />
       <dl className="figures">
         <div>

@@ -13,6 +13,7 @@
 
 import type {
   ParsedStatement,
+  PdfPage,
   StatementErrorKind,
   Transaction,
 } from '../parser';
@@ -28,7 +29,9 @@ import { confirmedIssuer } from '../lib/bankDetect';
  * all — parsing itself is what failed. */
 export type ParseResult =
   | { fileName: string; parsed: ParsedStatement }
-  | { fileName: string; error: unknown };
+  /** `pages`: the text read from a PDF Kardabra then couldn't parse, kept
+   * for "Report this problem" to make an anonymized layout copy from. */
+  | { fileName: string; error: unknown; pages?: PdfPage[] };
 
 /** Which card a statement belongs to — either a card already in the
  * database, or one that doesn't exist yet and needs a nickname from the
@@ -451,7 +454,7 @@ function noSummary(fileName: string): FileOutcome {
     fileName,
     errorKind: 'no-summary',
     advice:
-      'Kardabra found transactions but no statement date, due date or total. If this is a transaction download from net banking, import the monthly statement PDF your bank emails you instead.',
+      'Kardabra found transactions but no statement date, due date, or total. Make sure you are uploading the monthly statement PDF.',
   };
 }
 

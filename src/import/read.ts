@@ -231,6 +231,6 @@ function parsePdf(fileName: string, pages: PdfPage[]): ParseResult {
   try {
     return { fileName, parsed: parsePdfText(fileName, pages) };
   } catch (error) {
-    return { fileName, error };
+    return { fileName, error, pages };
   }
 }

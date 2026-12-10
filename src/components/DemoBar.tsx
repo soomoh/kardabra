@@ -68,15 +68,18 @@ function DemoBar({ navigate }: { navigate: (view: View) => void }) {
 export function DemoImportOff() {
   useDocumentTitle('Import is off in the demo');
   return (
-    <div className="empty-state">
-      <h1>Import is off in the demo</h1>
-      <p>
-        Your statements belong in Kardabra itself, where they stay on your
-        device and you can back them up.
-      </p>
-      <div className="demo-actions">
-        <a href={APP_URL}>Open the app</a>
-      </div>
+    <div className="page">
+      <header className="page-field" data-tone="plum">
+        <div className="field-body">
+          <h1>Import is off in the demo</h1>
+          <p className="lede">Your statements belong in the Kardabra app.</p>
+          <div className="empty-actions">
+            <a className="button-link" href={APP_URL}>
+              Open the app
+            </a>
+          </div>
+        </div>
+      </header>
     </div>
   );
 }

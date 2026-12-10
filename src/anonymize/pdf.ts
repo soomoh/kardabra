@@ -45,13 +45,8 @@ export function anonymizeLine(strings: string[], anon: Anonymizer): string[] {
   return result;
 }
 
-export async function anonymizePdf(
-  bytes: Uint8Array,
-  anon: Anonymizer,
-  passwords: string[] = [],
-): Promise<{ text: PdfText; unlockedWith: number | null }> {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const { pages, unlockedWith } = await readPdfText(pdfjs, bytes, passwords);
+/** Anonymize already-read pages in place, one visual line at a time. */
+export function anonymizePages(pages: PdfPage[], anon: Anonymizer): void {
   for (const page of pages) {
     // Group by visual line (same baseline), anonymize each line together.
     const lines = new Map<number, PdfItem[]>();
@@ -68,6 +63,16 @@ export async function anonymizePdf(
       line.forEach((item, i) => (item.s = replaced[i]));
     }
   }
+}
+
+export async function anonymizePdf(
+  bytes: Uint8Array,
+  anon: Anonymizer,
+  passwords: string[] = [],
+): Promise<{ text: PdfText; unlockedWith: number | null }> {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const { pages, unlockedWith } = await readPdfText(pdfjs, bytes, passwords);
+  anonymizePages(pages, anon);
   return {
     text: { format: 'kardabra-pdf-text/1', pdfjs: pdfjs.version, pages },
     unlockedWith,

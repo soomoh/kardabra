@@ -124,26 +124,24 @@ test('rename a merchant once: it merges, sticks, and can be undone', async ({
   const merchant = (name: RegExp) =>
     where.locator('.cost-row').filter({ hasText: name });
 
-  // Escape leaves the name as it was, and focus back on Rename.
-  await merchant(/^COOL COFFEE/)
-    .locator('summary')
-    .click();
-  await merchant(/^COOL COFFEE/)
-    .getByRole('button', { name: 'Rename' })
-    .click();
-  const field = page.getByRole('textbox', { name: 'New name for COOL COFFEE' });
+  const renameList = page.getByRole('button', { name: 'Rename merchants' });
+  const field = page.getByRole('textbox', { name: 'Name for COOL COFFEE' });
+
+  // Escape leaves every name as it was, and focus back on the button.
+  await renameList.click();
   await expect(field).toHaveValue('COOL COFFEE');
-  await field.press('Escape');
   await expect(
-    merchant(/^COOL COFFEE/).getByRole('button', { name: 'Rename' }),
+    page.getByRole('textbox', { name: /^Name for / }).first(),
   ).toBeFocused();
+  await field.fill('Something else');
+  await field.press('Escape');
+  await expect(renameList).toBeFocused();
+  await expect(merchant(/^COOL COFFEE/)).toBeVisible();
 
   // Naming it as another merchant makes the two one.
-  await merchant(/^COOL COFFEE/)
-    .getByRole('button', { name: 'Rename' })
-    .click();
+  await renameList.click();
   await field.fill('Swiggy');
-  await field.press('Enter');
+  await page.getByRole('button', { name: 'Save' }).click();
   const swiggy = merchant(/^Swiggy/);
   await expect(swiggy.locator('summary')).toContainText(
     /^Swiggy \(6 purchases\).*₹6,920\.00/,
@@ -152,6 +150,7 @@ test('rename a merchant once: it merges, sticks, and can be undone', async ({
   await expect(swiggy.locator('summary')).toBeFocused();
   const said = page.locator('.insights-page p[role="status"]');
   await expect(said).toHaveText('Renamed to Swiggy.');
+  await swiggy.locator('summary').click();
   await expect(swiggy).toContainText('Renamed from COOL COFFEE');
 
   // It sticks.
@@ -160,13 +159,12 @@ test('rename a merchant once: it merges, sticks, and can be undone', async ({
     '(6 purchases)',
   );
 
-  // And comes apart again.
-  await merchant(/^Swiggy/)
-    .locator('summary')
-    .click();
-  await merchant(/^Swiggy/)
-    .getByRole('button', { name: 'Use the bank’s name, COOL COFFEE' })
-    .click();
+  // And comes apart again, from the same list edit.
+  await renameList.click();
+  await page
+    .getByRole('checkbox', { name: 'Use the bank’s name, COOL COFFEE' })
+    .check();
+  await page.getByRole('button', { name: 'Save' }).click();
   await expect(merchant(/^COOL COFFEE/).locator('summary')).toContainText(
     '(2 purchases)',
   );

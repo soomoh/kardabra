@@ -166,3 +166,32 @@ export function BackIcon() {
     </Outline>
   );
 }
+
+/** The drop panel's file, drawn large: the page's one picture. */
+export function FileIcon() {
+  return (
+    <Outline size={40}>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5" />
+    </Outline>
+  );
+}
+
+/** "Drop to read them": the same arrow as the nav's Import, drawn large. */
+export function DropIcon() {
+  return (
+    <Outline size={40}>
+      <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+    </Outline>
+  );
+}
+
+/** A file skipped because it is locked, not because it failed. */
+export function LockIcon() {
+  return (
+    <Outline size={18}>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </Outline>
+  );
+}

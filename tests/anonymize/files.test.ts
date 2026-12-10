@@ -11,6 +11,7 @@ import {
   isStructuralWord,
   PdfPasswordError,
 } from '../../src/anonymize';
+import { layoutCopy } from '../../src/anonymize/files';
 import { parsePdfText, readPdfText, StatementError } from '../../src/parser';
 import { textPdf } from '../fixtures/textPdf';
 import {
@@ -154,4 +155,28 @@ it('opens a locked PDF from a candidate list and reports the winning index', asy
     passwords: ['x'],
   });
   expect(plain.unlockedWith).toBeNull();
+});
+
+describe('the app’s layout copy (Report this problem)', () => {
+  it('anonymizes pages already read, leaves them untouched, and puts the review first', async () => {
+    const pages = await pagesOf(written(hdfcRows));
+    const before = JSON.stringify(pages);
+    const copy = layoutCopy(pages, '9.9.9', SEED);
+
+    expect(JSON.stringify(pages)).toBe(before);
+    expect(copy.fileName).toMatch(/^synthetic-[0-9a-f]{6}\.pdf-text\.json$/);
+    const json = JSON.parse(copy.text);
+    expect(Object.keys(json)).toEqual(['review', 'format', 'pdfjs', 'pages']);
+    expect(json.review.join('\n')).toContain('Kept exactly as-is');
+    expect(json.format).toBe('kardabra-pdf-text/1');
+    expect(json.pdfjs).toBe('9.9.9');
+    const outText = textOf(json.pages);
+    for (const word of personalWords(textOf(pages))) {
+      expect(outText, `"${word}" survived`).not.toContain(word);
+    }
+    // Still a working fixture: the same number of rows parse out.
+    expect(parsePdfText('b.pdf', json.pages).transactions).toHaveLength(
+      parsePdfText('a.pdf', pages).transactions.length,
+    );
+  });
 });

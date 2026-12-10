@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { useDb, useReportError } from '../db/DbProvider';
 import { useDataVersion } from '../context/DataVersionContext';
-import { deleteMerchantNames, getStoredData, putMerchantNames } from '../db/db';
+import { getStoredData, saveMerchantNames } from '../db/db';
 import type { StoredData } from '../db/schema';
 import {
   buildInsights,
@@ -17,7 +17,6 @@ import {
   type CostKind,
   type Insights,
   type LabelledTxn,
-  type MerchantGroup,
   type MerchantTotal,
   type RangeChoice,
 } from '../lib/insights';
@@ -26,7 +25,7 @@ import { formatDateLabel, formatPeriodLabel, nextPeriod } from '../lib/dates';
 import { plural } from '../lib/plural';
 import { routeHash, type View } from '../lib/route';
 import { useDocumentTitle } from './useDocumentTitle';
-import { BackIcon } from './icons';
+import { BackIcon, PencilIcon } from './icons';
 import Money from './Money';
 import CardSwatch from './CardSwatch';
 import { CardShare, CreditRing } from './InsightsMarks';
@@ -326,26 +325,11 @@ function InsightSections({
       </section>
 
       {where.merchants.length > 0 && (
-        <section className="panel" aria-labelledby="merchants-heading">
-          <h2 id="merchants-heading" tabIndex={-1}>
-            Top merchants
-          </h2>
-          <div
-            className="cost-list"
-            role="group"
-            aria-labelledby="merchants-heading"
-          >
-            {where.merchants.map((m) => (
-              <MerchantRow
-                key={m.key}
-                merchant={m}
-                share={m.net / where.merchants[0].net}
-                cardName={cardName}
-                onRenamed={onRenamed}
-              />
-            ))}
-          </div>
-        </section>
+        <MerchantsPanel
+          merchants={where.merchants}
+          cardName={cardName}
+          onRenamed={onRenamed}
+        />
       )}
 
       <div className="two">
@@ -686,18 +670,15 @@ function LinesRow({
  * far inside what a backup restores (payload.ts MAX_TEXT). */
 const MAX_MERCHANT_NAME = 100;
 
-/** A top merchant: opens to its lines, and lets the user name it. A name
- * is stored on every bank group in the row; a group renamed into another
- * merchant is listed with its own undo, so a wrong merge comes apart. */
-function MerchantRow({
-  merchant: m,
-  share,
+/** Top merchants, and one "Rename merchants" for the whole list (user,
+ * 2026-12-10: editing buried in each row was hard to find). Pressing it
+ * turns every row into a name field; Save writes the list in one go. */
+function MerchantsPanel({
+  merchants,
   cardName,
   onRenamed,
 }: {
-  merchant: MerchantTotal;
-  /** Of the top merchant's amount, for the bar. */
-  share: number;
+  merchants: MerchantTotal[];
   cardName: ((id: string) => string) | null;
   /** After a write: these groups changed (to find their row again), and
    * what to tell the user. */
@@ -705,36 +686,169 @@ function MerchantRow({
 }) {
   const db = useDb();
   const reportError = useReportError();
-  const [draft, setDraft] = useState<string | null>(null);
+  // Merchant key → the name being typed; null when not editing.
+  const [drafts, setDrafts] = useState<Map<string, string> | null>(null);
+  // Bank groups to give back the bank's name on Save.
+  const [restoring, setRestoring] = useState<ReadonlySet<string>>(new Set());
   const [saving, setSaving] = useState(false);
-  const renameButton = useReturnFocus<HTMLButtonElement>(draft !== null);
+  const editButton = useReturnFocus<HTMLButtonElement>(drafts !== null);
   const hintId = useId();
-  const renamed = m.groups.filter((g) => g.renamed);
+
+  function startEditing() {
+    setDrafts(new Map(merchants.map((m) => [m.key, m.merchant])));
+    setRestoring(new Set());
+  }
 
   async function save() {
-    if (draft === null || saving) return;
-    const name = draft.trim();
-    if (name === '') return;
-    if (name !== m.merchant) {
-      const keys = m.groups.map((g) => g.key);
-      setSaving(true);
-      try {
-        await putMerchantNames(db, keys, name);
-      } finally {
-        setSaving(false);
+    if (drafts === null || saving) return;
+    const renames: { keys: string[]; name: string }[] = [];
+    const cleared: string[] = [];
+    const changed: string[] = [];
+    const restoredNames: string[] = [];
+    for (const m of merchants) {
+      const back = m.groups.filter((g) => restoring.has(g.key));
+      for (const g of back) {
+        cleared.push(g.key, ...g.members);
+        restoredNames.push(g.bankName);
       }
-      onRenamed(keys, `Renamed to ${name}.`);
+      const name = (drafts.get(m.key) ?? '').trim();
+      // A blank field keeps the name it had.
+      const renamed = name !== '' && name !== m.merchant;
+      const keys = m.groups
+        .filter((g) => !restoring.has(g.key))
+        .map((g) => g.key);
+      if (renamed && keys.length > 0) renames.push({ keys, name });
+      // A rename lands on the merchant's row; a group given its bank name
+      // back lands on its own row, which is where focus should follow.
+      if (renamed) changed.push(...keys);
+      changed.push(...back.map((g) => g.key));
     }
-    setDraft(null);
+    if (changed.length === 0) {
+      setDrafts(null);
+      return;
+    }
+    setSaving(true);
+    try {
+      await saveMerchantNames(db, renames, cleared);
+    } finally {
+      setSaving(false);
+    }
+    setDrafts(null);
+    // One change is named; several are summed up.
+    const message =
+      renames.length === 1 && restoredNames.length === 0
+        ? `Renamed to ${renames[0].name}.`
+        : renames.length === 0 && restoredNames.length === 1
+          ? `${restoredNames[0]} has the bank’s name again.`
+          : 'Merchant names saved.';
+    onRenamed(changed, message);
   }
 
-  /** Drops the rename wherever it is stored for this group: under the
-   * group's key, or under a member's key from before a shorter stem came. */
-  async function restoreBankName(group: MerchantGroup) {
-    await deleteMerchantNames(db, [group.key, ...group.members]);
-    onRenamed([group.key], `${group.bankName} has the bank’s name again.`);
-  }
+  return (
+    <section className="panel" aria-labelledby="merchants-heading">
+      <div className="panel-head">
+        <h2 id="merchants-heading" tabIndex={-1}>
+          Top merchants
+        </h2>
+        {drafts === null && (
+          <button ref={editButton} type="button" onClick={startEditing}>
+            <PencilIcon /> Rename merchants
+          </button>
+        )}
+      </div>
+      {drafts === null ? (
+        <div
+          className="cost-list"
+          role="group"
+          aria-labelledby="merchants-heading"
+        >
+          {merchants.map((m) => (
+            <MerchantRow
+              key={m.key}
+              merchant={m}
+              share={m.net / merchants[0].net}
+              cardName={cardName}
+            />
+          ))}
+        </div>
+      ) : (
+        <form
+          className="rename-list"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save().catch(reportError);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setDrafts(null);
+          }}
+        >
+          <p id={hintId} className="field-hint">
+            Give two merchants the same name to count them as one.
+          </p>
+          <ul>
+            {merchants.map((m, index) => (
+              <li key={m.key}>
+                <input
+                  type="text"
+                  value={drafts.get(m.key) ?? ''}
+                  maxLength={MAX_MERCHANT_NAME}
+                  onChange={(e) =>
+                    setDrafts(new Map(drafts).set(m.key, e.target.value))
+                  }
+                  aria-label={`Name for ${m.merchant}`}
+                  aria-describedby={hintId}
+                  autoFocus={index === 0}
+                />
+                {m.groups
+                  .filter((g) => g.renamed)
+                  .map((g) => (
+                    <label key={g.key} className="restore-name">
+                      <input
+                        type="checkbox"
+                        checked={restoring.has(g.key)}
+                        onChange={(e) => {
+                          const next = new Set(restoring);
+                          if (e.target.checked) next.add(g.key);
+                          else next.delete(g.key);
+                          setRestoring(next);
+                        }}
+                      />
+                      <span>
+                        Use the bank’s name,{' '}
+                        <span className="bank-name">{g.bankName}</span>
+                      </span>
+                    </label>
+                  ))}
+              </li>
+            ))}
+          </ul>
+          <div className="dialog-actions">
+            <button type="button" onClick={() => setDrafts(null)}>
+              Cancel
+            </button>
+            <button type="submit" className="primary" disabled={saving}>
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
 
+/** A top merchant: opens to its lines; names it took from a rename are
+ * listed under them, so a merge can be told apart. */
+function MerchantRow({
+  merchant: m,
+  share,
+  cardName,
+}: {
+  merchant: MerchantTotal;
+  /** Of the top merchant's amount, for the bar. */
+  share: number;
+  cardName: ((id: string) => string) | null;
+}) {
+  const renamed = m.groups.filter((g) => g.renamed);
   return (
     <LinesRow
       label={m.merchant}
@@ -749,68 +863,15 @@ function MerchantRow({
         </span>
       }
       after={
-        <div className="merchant-name">
-          {renamed.length > 0 && (
-            <ul className="merchant-renames">
-              {renamed.map((g) => (
-                <li key={g.key}>
-                  <span>
-                    Renamed from <span className="bank-name">{g.bankName}</span>
-                  </span>
-                  <button
-                    className="link-button"
-                    aria-label={`Use the bank’s name, ${g.bankName}`}
-                    onClick={() => void restoreBankName(g).catch(reportError)}
-                  >
-                    Use the bank’s name
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {draft === null ? (
-            <button
-              ref={renameButton}
-              className="link-button"
-              aria-label={`Rename ${m.merchant}`}
-              onClick={() => setDraft(m.merchant)}
-            >
-              Rename
-            </button>
-          ) : (
-            <>
-              <div className="rename-row">
-                <input
-                  type="text"
-                  value={draft}
-                  maxLength={MAX_MERCHANT_NAME}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    // An input method's Enter or Escape is for its candidate.
-                    if (e.nativeEvent.isComposing) return;
-                    if (e.key === 'Enter') e.preventDefault(); // see useReturnFocus
-                    if (e.key === 'Enter') void save().catch(reportError);
-                    if (e.key === 'Escape') setDraft(null);
-                  }}
-                  aria-label={`New name for ${m.merchant}`}
-                  aria-describedby={hintId}
-                  autoFocus
-                />
-                <button
-                  className="primary"
-                  onClick={() => void save().catch(reportError)}
-                  disabled={draft.trim() === '' || saving}
-                >
-                  Save
-                </button>
-                <button onClick={() => setDraft(null)}>Cancel</button>
-              </div>
-              <p id={hintId} className="muted merchant-name-hint">
-                Give two merchants the same name to count them as one.
-              </p>
-            </>
-          )}
-        </div>
+        renamed.length > 0 && (
+          <ul className="merchant-renames">
+            {renamed.map((g) => (
+              <li key={g.key}>
+                Renamed from <span className="bank-name">{g.bankName}</span>
+              </li>
+            ))}
+          </ul>
+        )
       }
     />
   );

@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { NEW_CARD, type FileOutcome } from '../import/plan';
 import type { CardRecord } from '../db/schema';
 import type { CommitUserInput } from '../import/commit';
-import { buildFeedbackReport, feedbackEntriesFor } from '../import/feedback';
+import { reportEntriesFor } from '../import/feedback';
+import type { PdfPage } from '../parser';
+import ReportDialog from './ReportDialog';
 import {
   cardQuestions,
   importCount,
@@ -15,29 +17,16 @@ import {
   type ReviewGroup,
 } from '../import/review';
 import { formatDateLabel, isValidDueDay, periodAxisLabel } from '../lib/dates';
-import { XIcon } from './icons';
-
-const REPORT_NAME = 'kardabra-unreadable-statements.txt';
-const REPORT_TITLE = 'Kardabra unreadable statement report';
-// The charset matters: without it a phone's text viewer guesses wrong.
-const REPORT_TYPE = 'text/plain;charset=utf-8';
-
-/** A phone or tablet whose share sheet takes a file (Mail, Messages, Save to
- * Files). Desktop browsers may offer it too, but a download is what someone
- * at a keyboard expects, so a coarse pointer is required as well. */
-function canShareReport(): boolean {
-  const probe = new File([''], REPORT_NAME, { type: REPORT_TYPE });
-  return (
-    navigator.canShare?.({ files: [probe] }) === true &&
-    window.matchMedia('(pointer: coarse)').matches
-  );
-}
+import { FlagIcon, LockIcon, XIcon } from './icons';
+import CardSwatch from './CardSwatch';
 
 interface ImportReviewProps {
   outcomes: FileOutcome[];
   inputs: CommitUserInput;
   /** Existing cards, for "Which card is this?". */
   cards: CardRecord[];
+  /** File name → the text read from a file Kardabra then couldn't parse. */
+  readPages: ReadonlyMap<string, PdfPage[]>;
   /** File name → chosen card id or NEW_CARD. */
   assignments: ReadonlyMap<string, string>;
   committing: boolean;
@@ -62,6 +51,7 @@ function ImportReview({
   outcomes,
   inputs,
   cards,
+  readPages,
   assignments,
   committing,
   commitError,
@@ -73,6 +63,7 @@ function ImportReview({
   onCommit,
 }: ImportReviewProps) {
   const [showMissing, setShowMissing] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   // Removing a file unmounts its focused button: once the plan without it
@@ -112,7 +103,7 @@ function ImportReview({
   }
   const owners = questionOwners(outcomes);
   const { groups, unreadable } = reviewGroups(outcomes);
-  const feedbackEntries = feedbackEntriesFor(outcomes);
+  const reportEntries = reportEntriesFor(outcomes);
   const count = importCount(outcomes);
   const questions = cardQuestions(outcomes, cards, assignments);
   const unansweredCards = [...questions.keys()].filter(
@@ -140,33 +131,6 @@ function ImportReview({
     onCommit();
   }
 
-  const reportFile = () =>
-    new File([buildFeedbackReport(feedbackEntries)], REPORT_NAME, {
-      type: REPORT_TYPE,
-    });
-  const shareable = canShareReport();
-
-  function downloadReport() {
-    const url = URL.createObjectURL(reportFile());
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = REPORT_NAME;
-    link.click();
-    // Revoked later, as for backups and exports: some browsers start the
-    // download after click() returns.
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }
-
-  async function shareReport() {
-    try {
-      await navigator.share({ files: [reportFile()], title: REPORT_TITLE });
-    } catch (error) {
-      // Closing the share sheet is an answer, not a failure.
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      downloadReport();
-    }
-  }
-
   // A due day is asked only once the file's card is known: choosing an
   // existing card can make the question go away.
   const missingCards = groups.filter(
@@ -191,10 +155,6 @@ function ImportReview({
 
   return (
     <div className="review" ref={rootRef}>
-      <p className="lede">
-        Nothing is saved until you press Import. Remove anything you don’t want.
-      </p>
-
       <div ref={listRef}>
         {orderedGroups.map((group) => (
           <CardGroup
@@ -207,8 +167,7 @@ function ImportReview({
             assignments={assignments}
             onAssign={onAssign}
             collapsed={statementRows > COLLAPSE_ABOVE}
-            // Outlining new cards only means something beside existing ones.
-            outlineNew={groups.some((g) => g.cardRef.kind === 'existing')}
+            cards={cards}
             disabled={committing}
             onNickname={onNickname}
             onDueDay={onDueDay}
@@ -218,7 +177,7 @@ function ImportReview({
       </div>
 
       {unreadable.length > 0 && (
-        <section className="review-group">
+        <section className="panel review-group review-unreadable">
           <h2 className="review-group-title review-group-heading">
             Couldn’t read{' '}
             {unreadable.length === 1 ? 'this file' : 'these files'}
@@ -226,6 +185,14 @@ function ImportReview({
           <ul className="plan-list">
             {unreadable.map((outcome) => (
               <li key={outcome.fileName} className="plan-row">
+                {outcome.kind === 'rejected' &&
+                outcome.errorKind === 'pdf-locked' ? (
+                  <LockIcon />
+                ) : (
+                  <span className="plan-row-failed">
+                    <XIcon />
+                  </span>
+                )}
                 <div className="plan-row-main">
                   <div className="plan-row-file">{outcome.fileName}</div>
                   <div className="plan-row-details">
@@ -252,29 +219,22 @@ function ImportReview({
               </li>
             ))}
           </ul>
-          {feedbackEntries.length > 0 && (
+          {reportEntries.length > 0 && (
             <div className="report-offer">
-              <p className="muted">
-                A local report can help add support for{' '}
-                {feedbackEntries.length === 1 ? 'this file' : 'these files'}. It
-                holds file names and what went wrong, with no preview of any
-                file, stays on your device, and is yours to review before
-                sharing. To share a statement’s layout, anonymize it first: see{' '}
-                <a
-                  href="https://github.com/soomoh/kardabra/blob/main/CONTRIBUTING.md#supporting-a-new-statement-format"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  supporting a new statement format
-                </a>
-                .
-              </p>
-              <button
-                onClick={shareable ? () => void shareReport() : downloadReport}
-              >
-                {shareable ? 'Share report' : 'Download report'}
+              <button type="button" onClick={() => setReporting(true)}>
+                <FlagIcon /> Report this problem
               </button>
             </div>
+          )}
+          {reporting && (
+            <ReportDialog
+              entries={reportEntries}
+              layouts={reportEntries.flatMap(({ fileName }) => {
+                const pages = readPages.get(fileName);
+                return pages === undefined ? [] : [{ fileName, pages }];
+              })}
+              onClose={() => setReporting(false)}
+            />
           )}
         </section>
       )}
@@ -328,7 +288,7 @@ function CardGroup({
   assignments,
   onAssign,
   collapsed,
-  outlineNew,
+  cards,
   disabled,
   onNickname,
   onDueDay,
@@ -342,7 +302,8 @@ function CardGroup({
   assignments: ReadonlyMap<string, string>;
   onAssign: (fileName: string, choice: string) => void;
   collapsed: boolean;
-  outlineNew: boolean;
+  /** Existing cards, for an existing card's colour. */
+  cards: CardRecord[];
   disabled: boolean;
   onNickname: (key: string, value: string) => void;
   onDueDay: (key: string, value: number | null) => void;
@@ -370,6 +331,10 @@ function CardGroup({
     : cardRef.kind === 'existing'
       ? cardRef.nickname
       : typedName || suggestion || 'New card';
+  const existing =
+    cardRef.kind === 'existing' && !pendingCard
+      ? cards.find((c) => c.id === cardRef.cardId)
+      : undefined;
   const dueDay = inputs.dueDays.get(key);
   const dueHintId = useId();
   const nameHintId = useId();
@@ -393,14 +358,9 @@ function CardGroup({
       : `${group.toImport === 1 ? '1 statement' : `${group.toImport} statements`} to import`;
 
   return (
-    <section
-      className={
-        outlineNew && cardRef.kind === 'new' && !pendingCard
-          ? 'review-group is-new'
-          : 'review-group'
-      }
-    >
+    <section className="panel review-group">
       <div className="review-group-head">
+        {existing !== undefined && <CardSwatch card={existing} big />}
         <h2 className="review-group-title">{title}</h2>
         {cardRef.kind === 'new' && !pendingCard && (
           <span className="badge badge-attention">New card</span>

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ChangeEvent, DragEvent } from 'react';
+import type { ChangeEvent, DragEvent, ReactNode } from 'react';
 import { describeDbError, useDb, useReportError } from '../db/DbProvider';
 import PasswordStep from './PasswordStep';
 import ImportReview from './ImportReview';
 import { useDataVersion } from '../context/DataVersionContext';
 import { getAllCards, getAllStatements } from '../db/db';
 import type { CardRecord } from '../db/schema';
+import type { PdfPage } from '../parser';
 import { planImport, type ParseResult, type FileOutcome } from '../import/plan';
 import { commitImport, type CommitUserInput } from '../import/commit';
 import { keepStorage } from '../lib/persist';
@@ -25,6 +26,7 @@ import { loadSavedPasswords, sealPasswords } from '../import/savedPasswords';
 import type { Sealed } from '../lib/secretBox';
 import type { View } from '../lib/route';
 import { useDocumentTitle } from './useDocumentTitle';
+import { DropIcon, FileIcon } from './icons';
 
 interface ImportPageProps {
   navigate: (view: View, options?: { replace?: boolean }) => void;
@@ -371,7 +373,7 @@ function ImportPage({ navigate }: ImportPageProps) {
 
   const dropzone = (
     <div
-      className={dragOver ? 'dropzone is-dragover' : 'dropzone'}
+      className={dragOver ? 'panel dropzone is-dragover' : 'panel dropzone'}
       onDrop={handleDrop}
       onDragOver={(event) => event.preventDefault()}
       onDragEnter={() => {
@@ -383,10 +385,17 @@ function ImportPage({ navigate }: ImportPageProps) {
         if (dragDepth.current <= 0) setDragOver(false);
       }}
     >
+      {dragOver ? <DropIcon /> : <FileIcon />}
       <p>{dragOver ? 'Drop to read them' : 'Drag statement PDFs here, or'}</p>
       {/* A real button (keyboard-reachable) opening a hidden file input;
-          a <label> for a display:none input can't take focus. */}
-      <button type="button" onClick={() => fileInputRef.current?.click()}>
+          a <label> for a display:none input can't take focus. Hidden, not
+          unmounted, while dragging: focus may be on it. */}
+      <button
+        type="button"
+        className="primary"
+        hidden={dragOver}
+        onClick={() => fileInputRef.current?.click()}
+      >
         Choose files
       </button>
       <input
@@ -401,73 +410,100 @@ function ImportPage({ navigate }: ImportPageProps) {
     </div>
   );
 
-  const title = (
-    <h1 ref={headingRef} tabIndex={-1} className="page-heading">
-      {heading}
-    </h1>
+  const lede =
+    state.stage === 'locked' ? (
+      <p className="lede">
+        Your PDF password is usually a combination of your name and date of
+        birth. Enter them once and we’ll unlock{' '}
+        {state.locked.length === 1 ? 'it' : `all ${state.locked.length}`} for
+        you. Nothing you type leaves this device.
+      </p>
+    ) : state.stage === 'planned' || state.stage === 'committing' ? (
+      <p className="lede">
+        Nothing is saved until you press Import. Remove anything you don’t want.
+      </p>
+    ) : null;
+
+  // The page's field (plum: Import's colour) holds the step's heading.
+  const page = (body: ReactNode) => (
+    <div className="page import-page">
+      <header className="page-field" data-tone="plum">
+        <div className="field-body">
+          <h1 ref={headingRef} tabIndex={-1} className="page-heading">
+            {heading}
+          </h1>
+          {lede}
+        </div>
+      </header>
+      {body}
+    </div>
   );
 
-  if (state.stage === 'idle') {
-    return (
-      <div>
-        {title}
-        {dropzone}
-      </div>
-    );
-  }
+  if (state.stage === 'idle') return page(dropzone);
 
   if (state.stage === 'reading') {
-    return (
-      <div>
-        {title}
+    const shown =
+      progress === undefined || progress.total < 2 ? undefined : progress;
+    return page(
+      <div className="panel reading">
         <p role="status">
-          {progress === undefined || progress.total < 2
+          {shown === undefined
             ? 'Reading files…'
-            : `Reading ${progress.done} of ${progress.total} files…`}
+            : `Reading ${shown.done} of ${shown.total} files…`}
         </p>
-      </div>
+        {/* The words above are announced; the bar only shows them. */}
+        {shown !== undefined && (
+          <div className="meter" aria-hidden="true">
+            <span style={{ width: `${(100 * shown.done) / shown.total}%` }} />
+          </div>
+        )}
+      </div>,
     );
   }
 
   if (state.stage === 'locked') {
-    return (
-      <div>
-        {title}
-        <PasswordStep
-          fileNames={state.locked.map((f) => f.name)}
-          failedAttempts={state.failedAttempts}
-          unlocking={state.unlocking}
-          progress={progress}
-          onUnlock={(input, remember) =>
-            void handleUnlock(input, remember).catch(recover)
-          }
-          onSkip={() => void handleSkipLocked().catch(recover)}
-        />
-      </div>
+    return page(
+      <PasswordStep
+        fileNames={state.locked.map((f) => f.name)}
+        failedAttempts={state.failedAttempts}
+        unlocking={state.unlocking}
+        progress={progress}
+        onUnlock={(input, remember) =>
+          void handleUnlock(input, remember).catch(recover)
+        }
+        onSkip={() => void handleSkipLocked().catch(recover)}
+      />,
     );
   }
 
   const plan: Plan = state;
-  return (
-    <div>
-      {title}
-      <ImportReview
-        outcomes={state.outcomes}
-        inputs={state.inputs}
-        cards={state.cards}
-        assignments={state.assignments}
-        committing={state.stage === 'committing'}
-        commitError={state.stage === 'planned' ? state.commitError : undefined}
-        onNickname={updateNickname}
-        onDueDay={updateDueDay}
-        onAssign={(fileName, choice) =>
-          void handleAssign(fileName, choice).catch(reportError)
-        }
-        onRemove={(fileName) => void handleRemove(fileName).catch(reportError)}
-        onCancel={() => setState({ stage: 'idle' })}
-        onCommit={() => void handleCommit(plan).catch(reportError)}
-      />
-    </div>
+  return page(
+    <ImportReview
+      outcomes={state.outcomes}
+      inputs={state.inputs}
+      cards={state.cards}
+      readPages={readPagesOf(state.results)}
+      assignments={state.assignments}
+      committing={state.stage === 'committing'}
+      commitError={state.stage === 'planned' ? state.commitError : undefined}
+      onNickname={updateNickname}
+      onDueDay={updateDueDay}
+      onAssign={(fileName, choice) =>
+        void handleAssign(fileName, choice).catch(reportError)
+      }
+      onRemove={(fileName) => void handleRemove(fileName).catch(reportError)}
+      onCancel={() => setState({ stage: 'idle' })}
+      onCommit={() => void handleCommit(plan).catch(reportError)}
+    />,
+  );
+}
+
+/** The text read from each file that then failed to parse. */
+function readPagesOf(results: ParseResult[]): Map<string, PdfPage[]> {
+  return new Map(
+    results.flatMap((r) =>
+      'error' in r && r.pages !== undefined ? [[r.fileName, r.pages]] : [],
+    ),
   );
 }
 

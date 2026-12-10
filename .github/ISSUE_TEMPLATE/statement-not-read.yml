@@ -5,9 +5,10 @@ body:
     attributes:
       value: |
         **Never attach a real statement, or a screenshot of one.** Statements
-        hold your name, card digits and spending. To share a layout, run the
-        anonymizer first (`npm run anonymize -- statement.pdf`, see
-        CONTRIBUTING.md), read its report, and attach only its output.
+        hold your name, card digits and spending. To share a layout, attach
+        the anonymized copy Kardabra made when you chose "Report this
+        problem" (or run `npm run anonymize -- statement.pdf`, see
+        CONTRIBUTING.md). Read the review notes at its top first.
   - type: input
     id: bank
     attributes:

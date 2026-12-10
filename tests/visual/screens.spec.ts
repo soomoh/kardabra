@@ -24,13 +24,24 @@ const VIEWPORTS = [
 ] as const;
 
 async function shot(page: Page, name: string) {
+  // The opening fades panels in: shoot the settled page, not a frame of it.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== 'running'),
+  );
   // Nothing may widen the page sideways (a phone would scroll horizontally).
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-    `${name}: page wider than the viewport`,
-  ).toBe(true);
+  // The message names the widest offenders, so a failure says where to look.
+  const offenders = await page.evaluate(() => {
+    if (document.documentElement.scrollWidth <= window.innerWidth) return [];
+    return [...document.querySelectorAll('body *')]
+      .map((el) => ({ el, right: el.getBoundingClientRect().right }))
+      .filter(({ right }) => right > window.innerWidth + 0.5)
+      .slice(0, 5)
+      .map(
+        ({ el, right }) =>
+          `${el.tagName.toLowerCase()} in .${el.closest('[class]')?.classList[0]} (${Math.round(right)}px)`,
+      );
+  });
+  expect(offenders, `${name}: page wider than the viewport`).toEqual([]);
   await page.screenshot({
     path: test.info().outputPath(`${name}.png`),
     fullPage: true,
@@ -90,6 +101,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await shot(page, 'empty');
 
         await page.getByRole('link', { name: 'Import', exact: true }).click();
+        await expect(page.locator('.dropzone')).toBeVisible();
+        await shot(page, 'import');
         await page
           .locator('#statement-file-input')
           .setInputFiles(fixture('pdf_statement_locked.pdf'));
@@ -101,18 +114,31 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.getByRole('button', { name: 'Skip this file' }).click();
         await page.getByRole('button', { name: 'Cancel' }).click();
 
-        await page
-          .locator('#statement-file-input')
-          .setInputFiles([
-            pdfUpload('hdfc_style.pdf', hdfcRows),
-            pdfUpload('axis_style.pdf', axisRows),
-            pdfUpload('no_card_number.pdf', noCardNumberRows),
-            pdfUpload('savings.pdf', savingsRows),
-          ]);
+        await page.locator('#statement-file-input').setInputFiles([
+          pdfUpload('hdfc_style.pdf', hdfcRows),
+          pdfUpload('axis_style.pdf', axisRows),
+          pdfUpload('no_card_number.pdf', noCardNumberRows),
+          pdfUpload('savings.pdf', savingsRows),
+          // Read but not placed: offers "Report this problem".
+          pdfUpload('odd_bank.pdf', [
+            ['Statement Date', '13/10/2025'],
+            ['ZORBLAX QUENTIN', '800.00'],
+          ]),
+        ]);
         await expect(
           page.getByRole('heading', { name: 'Review and import' }),
         ).toBeVisible();
         await shot(page, 'review');
+        await page.getByRole('button', { name: 'Report this problem' }).click();
+        await page.getByText('See the report').click();
+        await page.screenshot({
+          path: test.info().outputPath('report.png'),
+        });
+        await page.getByRole('button', { name: 'Next' }).click();
+        await page.screenshot({
+          path: test.info().outputPath('report-layout.png'),
+        });
+        await page.keyboard.press('Escape');
         await page.getByLabel('Due day of the month').fill('15');
         await page
           .getByRole('button', { name: /^Import \d+ statements?$/ })
@@ -128,10 +154,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await expect(page.locator('.trends-tooltip')).toBeVisible();
         await shot(page, 'chart-month');
         await page.keyboard.press('Escape');
-        await page.getByRole('button', { name: 'View as table' }).click();
+        await page.getByRole('button', { name: 'Table', exact: true }).click();
         await shot(page, 'trends-table');
 
-        await page.locator('.card-tile').first().click();
+        await page.locator('.card-tile .card-open').first().click();
         await expect(
           page.getByRole('heading', { name: 'Transactions' }),
         ).toBeVisible();
@@ -186,23 +212,19 @@ for (const colorScheme of ['light', 'dark'] as const) {
           .click();
         await shot(page, 'insights');
 
-        // A merchant renamed into another, open, with the editor showing.
-        const row = (name: RegExp) =>
-          page.locator('.cost-row').filter({ hasText: name });
-        await row(/^COOL COFFEE/)
-          .locator('summary')
-          .click();
-        await row(/^COOL COFFEE/)
-          .getByRole('button', { name: 'Rename' })
-          .click();
+        // A merchant renamed into another, then the list in edit mode.
+        const renameList = page.getByRole('button', {
+          name: 'Rename merchants',
+        });
+        await renameList.click();
         await page
-          .getByRole('textbox', { name: /^New name for/ })
+          .getByRole('textbox', { name: 'Name for COOL COFFEE' })
           .fill('Swiggy');
-        await page.keyboard.press('Enter');
-        await expect(row(/^Swiggy/)).toContainText('Renamed from');
-        await row(/^Swiggy/)
-          .getByRole('button', { name: 'Rename' })
-          .click();
+        await page.getByRole('button', { name: 'Save' }).click();
+        await expect(
+          page.locator('.cost-row').filter({ hasText: /^Swiggy/ }),
+        ).toBeVisible();
+        await renameList.click();
         await shot(page, 'insights-renamed');
       });
     });
