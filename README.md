@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/dashboard.png" alt="The Kardabra dashboard: the total to pay, the next due date, a card with its bill and a Mark paid button, and a spend chart.">
+  <img src="docs/images/dashboard.png" alt="The Kardabra dashboard: the total to pay, a badge saying the next payment is in 8 days, a card with its bill and a Mark paid button, and six months of spend as rounded bars, the unpaid month striped.">
 </p>
 
 No account, no app store, no bank login. Kardabra works in any modern
@@ -49,9 +49,16 @@ offline too.
   desktop from the browser.
 
 <p align="center">
-  <img src="docs/images/insights.png" alt="The Insights page: total spent after refunds, and top merchants with their purchase counts and amounts." width="66%">
+  <img src="docs/images/insights.png" alt="The Insights page: total spent after refunds, and top merchants with their purchase counts, amounts and share bars." width="49%">
+  <img src="docs/images/card.png" alt="A card's page in the dark theme: the bill to pay, the annual fee setting, and six monthly statements, each marked as covered by the next one or not." width="49%">
+</p>
+
+<p align="center">
+  <img src="docs/images/phone-dashboard.png" alt="The dashboard on a phone, in the dark theme: the next payment badge, the total to pay, and the card's bill." width="30%">
   &nbsp;
-  <img src="docs/images/phone-dark.png" alt="The dashboard on a phone, in the dark theme." width="26%">
+  <img src="docs/images/phone-chart.png" alt="Spend trends on a phone: six months as rounded bars, the unpaid month striped." width="30%">
+  &nbsp;
+  <img src="docs/images/phone-insights.png" alt="Insights on a phone, in the dark theme: total spent and the top merchants." width="30%">
 </p>
 
 ## How to use it
