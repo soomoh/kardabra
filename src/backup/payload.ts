@@ -235,7 +235,8 @@ function parseCard(value: unknown, n: number): CardRecord {
 function optionalColour(r: Reader): number | undefined {
   if (!r.present('colour')) return undefined;
   const colour = r.count('colour', 'a colour');
-  if (colour >= CARD_COLOURS) throw r.problem('a colour that isn’t 0 to 3');
+  if (colour >= CARD_COLOURS)
+    throw r.problem(`a colour that isn’t 0 to ${CARD_COLOURS - 1}`);
   return colour;
 }
 

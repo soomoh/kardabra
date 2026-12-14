@@ -223,6 +223,43 @@ describe('openKardabraDb', () => {
     db.close();
   });
 
+  it('upgrading to v6 repaints the cards that shared one of v5’s four colours', async () => {
+    const v5 = await openDB('kardabra', 5, {
+      upgrade(raw) {
+        raw
+          .createObjectStore('cards', { keyPath: 'id' })
+          .createIndex('by-last4', 'last4');
+        raw.createObjectStore('statements', { keyPath: 'id' });
+        raw.createObjectStore('transactions', { autoIncrement: true });
+        raw.createObjectStore('cycles', { keyPath: ['cardId', 'period'] });
+        raw.createObjectStore('settings', { keyPath: 'key' });
+        raw.createObjectStore('pdfPasswords', { keyPath: 'cardId' });
+        raw.createObjectStore('keys', { keyPath: 'name' });
+        raw.createObjectStore('merchantNames', { keyPath: 'key' });
+      },
+    });
+    // Seven cards from v5: colours went 0, 1, 2, 3, then round again.
+    for (const [n, colour] of [0, 1, 2, 3, 0, 1, 2].entries()) {
+      await v5.put('cards', {
+        id: `c${n}`,
+        last4: null,
+        nickname: `c${n}`,
+        dueDay: 5,
+        createdAt: `2026-01-0${n + 1}T00:00:00.000Z`,
+        colour,
+      });
+    }
+    v5.close();
+
+    const db = await openKardabraDb();
+    const cards = (await getAllCards(db)).sort((a, b) =>
+      a.id.localeCompare(b.id),
+    );
+    // The first four keep theirs; the repeats take the next free ones.
+    expect(cards.map((c) => c.colour)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    db.close();
+  });
+
   it('names merchants, renames them, and drops names one group at a time', async () => {
     const db = await openKardabraDb();
     await saveMerchantNames(

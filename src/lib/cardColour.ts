@@ -1,15 +1,14 @@
 /**
- * Each card has one colour everywhere (swatch, chart line, credit meter):
- * an index into the brand's --card-1..4, stored on the card so deleting
- * another card never repaints it. Assigned at creation (the least-used
- * colour, lowest first, so a fresh import goes 1, 2, 3, 4) and, for cards
- * stored before colours existed, in creation order (db.ts v5 upgrade and
- * restore).
+ * Each card has one colour everywhere (swatch, chart pill, credit meter):
+ * an index into the brand's --card-1..12, stored on the card so deleting
+ * another card never repaints it. No two cards share one while there are
+ * colours left (user, 2026-12-15): a new card takes the least-used colour,
+ * lowest first, so a fresh import goes 1, 2, 3 …; only a 13th card repeats.
  */
 
 import type { CardRecord } from '../db/schema';
 
-export const CARD_COLOURS = 4;
+export const CARD_COLOURS = 12;
 
 /** The colour a new card gets, given the cards already stored. */
 export function nextCardColour(cards: readonly { colour?: number }[]): number {
@@ -20,19 +19,32 @@ export function nextCardColour(cards: readonly { colour?: number }[]): number {
   return used.indexOf(Math.min(...used));
 }
 
-/** Cards without a colour get one, oldest first; others keep theirs. */
+/**
+ * Every card with a colour of its own: the oldest card holding a colour
+ * keeps it; a card without one, or sharing one with an older card (stored
+ * when there were only four), gets the next free colour, oldest first.
+ * Run at the DB upgrade and on restore.
+ */
 export function withColours<
   T extends Pick<CardRecord, 'createdAt'> & { colour?: number },
 >(cards: readonly T[]): T[] {
-  const placed: { colour?: number }[] = cards.filter(
-    (c) => c.colour !== undefined,
-  );
   const byAge = [...cards].sort((a, b) =>
     a.createdAt.localeCompare(b.createdAt),
   );
+  // Keepers first, so a younger card's colour is never taken from it by
+  // an older duplicate being repainted.
+  const taken = new Set<number>();
+  const keepers = new Set<T>();
+  for (const card of byAge) {
+    if (card.colour === undefined || card.colour >= CARD_COLOURS) continue;
+    if (taken.has(card.colour)) continue;
+    taken.add(card.colour);
+    keepers.add(card);
+  }
+  const placed: { colour?: number }[] = [...keepers];
   const assigned = new Map<T, number>();
   for (const card of byAge) {
-    if (card.colour !== undefined) continue;
+    if (keepers.has(card)) continue;
     const colour = nextCardColour(placed);
     assigned.set(card, colour);
     placed.push({ colour });

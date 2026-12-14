@@ -22,7 +22,7 @@ import type {
 } from './schema';
 
 const DB_NAME = 'kardabra';
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 
 /** Run `work` inside `tx`, then wait for the transaction to commit, and
  * return what `work` returned. If `work` fails, the transaction is aborted
@@ -150,8 +150,10 @@ export function openKardabraDb(
       if (oldVersion < 4) {
         db.createObjectStore('merchantNames', { keyPath: 'key' });
       }
-      if (oldVersion < 5) {
-        // One colour per card, oldest first (lib/cardColour.ts).
+      if (oldVersion < 6) {
+        // One colour per card, oldest first (lib/cardColour.ts). v5 gave
+        // colours from four, so a fifth card repeated the first; v6 has
+        // twelve and repaints only the younger card of each repeat.
         const cards = tx.objectStore('cards');
         for (const card of withColours(await cards.getAll())) {
           await cards.put(card);
