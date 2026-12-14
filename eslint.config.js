@@ -39,6 +39,8 @@ export default tseslint.config(
         addEventListener: 'readonly',
         removeEventListener: 'readonly',
         requestAnimationFrame: 'readonly',
+        cancelAnimationFrame: 'readonly',
+        IntersectionObserver: 'readonly',
       },
     },
   },

@@ -54,8 +54,6 @@
 }
 
 :root {
-  color-scheme: light;
-
   /* Type: Bricolage Grotesque for headings and big amounts, Figtree for
    * everything else. */
   --font-ui: 'Figtree', system-ui, sans-serif;
@@ -317,6 +315,13 @@
     1
   );
   --effects-ms: 220ms;
+}
+
+/* [data-theme] also lets one part of a page show the other theme (the
+ * website's app window). Colours only, so they can be scoped. */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
 
   /* Colour: coral and ink, light */
   --primary: #eb5e43;
@@ -400,7 +405,8 @@
 /* index.html's inline script always sets data-theme before first paint:
  * the saved choice, or the system preference for "System". One dark block,
  * so a toggle and the OS setting can't disagree. */
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+[data-theme='dark'] {
   color-scheme: dark;
 
   /* Colour: coral and ink, dark */
