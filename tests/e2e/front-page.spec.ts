@@ -35,6 +35,37 @@ test('every section plays once scrolled to', async ({ page }) => {
   }
 });
 
+// The first screen showed blank space under the hero until a scroll
+// (user, 2026-12-14): whatever is on screen at load plays with the opening.
+test('nothing on the first screen waits for a scroll', async ({ page }) => {
+  for (const [width, height] of [
+    [1280, 1400],
+    [1440, 2560],
+    [390, 2000],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(URL);
+    const first = () =>
+      page.evaluate(() => {
+        const shown = [...document.querySelectorAll('.reveal')].filter(
+          (p) => p.getBoundingClientRect().top < innerHeight,
+        );
+        return {
+          any: shown.length > 0,
+          waiting: shown.filter((p) => !p.classList.contains('in')).length,
+        };
+      });
+    // Something below the hero is on screen, or the check proves nothing.
+    expect((await first()).any, `${width}×${height}`).toBe(true);
+    await expect
+      .poll(async () => (await first()).waiting, {
+        message: `${width}×${height}`,
+        timeout: 3000,
+      })
+      .toBe(0);
+  }
+});
+
 test('printing shows every section, scrolled to or not', async ({ page }) => {
   await page.goto(URL);
   await page.emulateMedia({ media: 'print' });

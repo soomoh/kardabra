@@ -19,26 +19,32 @@
     morph(document.querySelector('.morph'));
   });
 
-  // A panel plays once it is all but fully on screen (its bottom 15% up
-  // from the screen's foot) or its middle reaches 60% down, whichever is
-  // first: where the reader is looking, not at the edge of view. The
-  // first test is what counts on a tall screen, the second on a phone.
-  // Checked on scroll rather than by an IntersectionObserver band: a fast
-  // fling can jump a band without crossing it, and a panel scrolled past
-  // must never stay hidden. The page's end plays whatever is left on screen.
+  // Panels are hidden until they play, so any wait shows as blank page.
+  // Whatever is on screen while the page opens plays with the opening.
+  // Below the fold, a panel plays once its top is 15% up from the screen's
+  // foot: in view, where the reader is looking (playing at the very edge
+  // went unseen on a 4K screen), but before it leaves a blank band (waiting
+  // for its middle did, user 2026-12-14). Checked on scroll rather than by
+  // an IntersectionObserver band: a fast fling can jump a band without
+  // crossing it, and a panel scrolled past must never stay hidden. The
+  // page's end plays whatever is left on screen.
   var waiting = [];
   var queued = false;
+  var opening = true;
   function check() {
     queued = false;
-    var middle = innerHeight * 0.6;
-    var foot = innerHeight * 0.85;
+    var foot = innerHeight * (opening ? 1 : 0.85);
     var atEnd = innerHeight + scrollY >= root.scrollHeight - 2;
     waiting = waiting.filter(function (panel) {
       var box = panel.getBoundingClientRect();
-      var inView = box.bottom <= foot || (box.top + box.bottom) / 2 <= middle;
-      if (!inView && !(atEnd && box.top < innerHeight)) {
+      // The panel's resting place: its reveal starts it lower down.
+      var top =
+        box.top -
+        parseFloat(getComputedStyle(panel).translate.split(' ')[1] || 0);
+      if (top >= foot && !(atEnd && top < innerHeight)) {
         return true;
       }
+      if (opening) panel.classList.add('early');
       panel.classList.add('in');
       return false;
     });
@@ -56,8 +62,23 @@
     waiting = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
     addEventListener('scroll', soon, { passive: true });
     addEventListener('resize', soon);
-    // Fonts arriving can move a panel into view with no scroll at all.
-    addEventListener('load', soon, { once: true });
+    // Fonts arriving can move a panel into view with no scroll at all; the
+    // opening lasts until then, unless the reader scrolls first.
+    addEventListener(
+      'load',
+      function () {
+        check();
+        opening = false;
+      },
+      { once: true },
+    );
+    addEventListener(
+      'scroll',
+      function () {
+        opening = false;
+      },
+      { once: true, passive: true },
+    );
     check();
   });
 })();

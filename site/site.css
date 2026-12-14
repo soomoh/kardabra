@@ -913,15 +913,25 @@ small {
   opacity: 1;
   translate: none;
 }
+/* --lag: a panel on the first screen waits for the window to land. */
+.motion .reveal {
+  transition-delay: calc(var(--lag, 0ms) + var(--stagger, 0ms));
+}
+.motion .reveal.early {
+  --lag: 800ms;
+}
 .motion .f2 {
-  transition-delay: 110ms;
+  --stagger: 110ms;
 }
 .motion .f3 {
-  transition-delay: 220ms;
+  --stagger: 220ms;
 }
 .motion .demo-merch i {
   scale: 0.05 1;
   transition: scale 900ms var(--spatial-slow) 300ms;
+}
+.motion .early .demo-merch i {
+  transition-delay: 1100ms;
 }
 .motion .f2.in .demo-merch i {
   scale: 1 1;

@@ -41,6 +41,7 @@ export default tseslint.config(
         requestAnimationFrame: 'readonly',
         cancelAnimationFrame: 'readonly',
         IntersectionObserver: 'readonly',
+        getComputedStyle: 'readonly',
       },
     },
   },
