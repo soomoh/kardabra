@@ -317,7 +317,7 @@ test('keyboard only: choose files, open a card, focus and title follow', async (
   await expect(page.getByRole('main')).toBeFocused();
 });
 
-test('a paid card steps back into the settled list, and Undo brings it back', async ({
+test('a paid card keeps its tile, and Undo brings Mark paid back', async ({
   page,
 }) => {
   await page.goto('/');
@@ -326,24 +326,25 @@ test('a paid card steps back into the settled list, and Undo brings it back', as
   await page.getByRole('button', { name: /^Import \d+ statements?$/ }).click();
 
   await page.getByRole('button', { name: 'Mark paid, Card ····4321' }).click();
-  await expect(page.locator('.card-tile')).toHaveCount(0);
-  const row = page.locator('.settled-row');
-  await expect(row).toContainText('Paid ✓');
-  await expect(row).toContainText('₹12,345.67');
-  // Focus follows the card to its new place, not lost to the page.
+  // Paying never reshapes the dashboard: the tile stays (user, 2026-12-15).
+  const tile = page.locator('.card-tile');
+  await expect(tile).toHaveCount(1);
+  await expect(tile).toContainText('Paid ✓');
+  await expect(tile).toContainText('₹12,345.67');
+  await expect(page.getByText('Nothing to pay')).toHaveCount(0);
+  // Focus moves to the tile's new button, not lost to the page.
   await expect(
     page.getByRole('button', { name: 'Undo paid, Card ····4321' }),
   ).toBeFocused();
 
   await page.keyboard.press('Enter');
-  await expect(page.locator('.settled-row')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Mark paid, Card ····4321' }),
   ).toBeFocused();
+  await expect(tile).toHaveCount(1);
 
-  // The row opens the card, like a tile.
-  await page.getByRole('button', { name: 'Mark paid, Card ····4321' }).click();
-  await row.click({ position: { x: 8, y: 8 } });
+  // A click anywhere on the tile opens the card.
+  await tile.click({ position: { x: 8, y: 8 } });
   await expect(page).toHaveURL(/#\/card\//);
 });
 
@@ -501,6 +502,29 @@ test('a missing month is shown, and an older bill claims only what is known', as
       .nth(1)
       .getByText('Payment unknown: no Sep 2025 statement'),
   ).toBeVisible();
+
+  // A statement's transactions open right under its row, never below the
+  // rest of the list (user, 2026-12-15); a second click closes them.
+  const october = page.locator('.statement-row').nth(0);
+  const augustRow = page.locator('.statement-row').nth(1);
+  await expect(october).toHaveAttribute('aria-expanded', 'true');
+  await augustRow.click();
+  await expect(augustRow).toHaveAttribute('aria-expanded', 'true');
+  await expect(october).toHaveAttribute('aria-expanded', 'false');
+  const opened = page.locator('.statement-detail');
+  await expect(opened).toHaveCount(1);
+  await expect(
+    opened.getByRole('heading', { name: 'Aug 2025 transactions' }),
+  ).toBeInViewport();
+  // In the list, straight after August's row.
+  expect(
+    await augustRow.evaluate(
+      (row) => row.closest('li')?.nextElementSibling?.className,
+    ),
+  ).toBe('statement-detail');
+  await augustRow.click();
+  await expect(opened).toHaveCount(0);
+  await expect(augustRow).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('Back, Forward and refresh keep the page; unknown routes show the dashboard', async ({
@@ -846,4 +870,27 @@ test('a tile’s import link keeps clear of its Mark paid button', async ({
   const linkBox = (await link.boundingBox())!;
   const buttonBox = (await button.boundingBox())!;
   expect(buttonBox.y - (linkBox.y + linkBox.height)).toBeGreaterThanOrEqual(12);
+});
+
+test('the field drops in under the bar with no gap, even past its end', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const field = page.locator('.page-field');
+  await expect(field).toBeVisible();
+  // Hold the drop where its spring overshoots most (the curve peaks at
+  // 1.0152, about 60% through): the field sits lowest there.
+  const gap = await page.evaluate(() => {
+    const el = document.querySelector<HTMLElement>('.page-field')!;
+    const drop = el
+      .getAnimations()
+      .find((a) => (a as CSSAnimation).animationName === 'drop')!;
+    drop.pause();
+    const duration = Number(drop.effect!.getComputedTiming().duration);
+    drop.currentTime = duration * 0.6;
+    const bar = document.querySelector('.app-header')!;
+    return el.getBoundingClientRect().top - bar.getBoundingClientRect().bottom;
+  });
+  expect(gap).toBeLessThan(0);
 });

@@ -148,15 +148,11 @@ function StatementTransactions({
   );
 
   return (
-    <section
-      ref={section}
-      className="panel"
-      aria-labelledby="transactions-heading"
-    >
+    <section ref={section} aria-labelledby="transactions-heading">
       <div className="txn-header">
-        <h2 id="transactions-heading" ref={heading} tabIndex={-1}>
+        <h3 id="transactions-heading" ref={heading} tabIndex={-1}>
           {formatPeriodLabel(statement.period)} transactions
-        </h2>
+        </h3>
         {selecting && (
           <div className="import-actions">
             <button

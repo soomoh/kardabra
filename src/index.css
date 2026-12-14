@@ -584,7 +584,10 @@ input[type='number']::-webkit-inner-spin-button {
   /* After a notice or demo bar rendered before it, it still comes first. */
   order: -1;
   grid-template-columns: var(--page-cols);
-  padding: var(--s5) 0 40px;
+  /* Tucked 2px under the bar: the opening's spring settles just past its
+     end, and edge to edge that opened a hairline of page between them. */
+  margin-top: -2px;
+  padding: calc(var(--s5) + 2px) 0 40px;
   border-radius: 0 0 var(--r-field) var(--r-field);
   background: var(--fbg);
   color: var(--ftext);
@@ -743,7 +746,7 @@ input[type='number']::-webkit-inner-spin-button {
 
 @media (max-width: 720px) {
   .page-field {
-    padding: var(--s2) 0 28px;
+    padding: calc(var(--s2) + 2px) 0 28px;
     border-radius: 0 0 32px 32px;
   }
   .page-field h1 {
@@ -1000,51 +1003,6 @@ input[type='number']::-webkit-inner-spin-button {
   margin-top: auto;
 }
 
-/* Settled cards: one row each in a panel, below what still needs paying. */
-.settled-list {
-  display: grid;
-  gap: var(--s1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.settled-row {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2) var(--s3);
-  min-height: 52px;
-  padding: var(--s1) var(--s3);
-  border-radius: var(--r-row);
-}
-.settled-row:hover {
-  background: var(--inset);
-}
-.settled-name {
-  gap: var(--s2);
-  font-weight: 650;
-}
-.settled-row .card-open::after {
-  border-radius: var(--r-row);
-}
-.settled-row button {
-  position: relative;
-  z-index: 1;
-}
-.settled-end {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s3);
-}
-.settled-amount {
-  font-family: var(--font-head);
-  font-size: var(--text-xl);
-  font-weight: 720;
-}
-
 /* Phone: bills scroll sideways so Spend trends is one swipe away; the
    next tile peeks. */
 @media (max-width: 720px) {
@@ -1279,6 +1237,11 @@ input[type='number']::-webkit-inner-spin-button {
   color: inherit;
   opacity: 0.85;
 }
+/* The open statement's transactions, right under its row; the gap
+   below sets them apart from the next statement. */
+.statement-detail {
+  padding: var(--s3) var(--s1) var(--s5);
+}
 /* A month with no statement: a dashed placeholder, not a row. */
 .statement-gap {
   outline: 2px dashed var(--outline-variant);
@@ -1370,7 +1333,7 @@ input[type='number']::-webkit-inner-spin-button {
   margin-top: 0;
 }
 /* Focused from script after a reset; no ring, like page headings. */
-.txn-header h2[tabindex='-1']:focus {
+.txn-header h3[tabindex='-1']:focus {
   outline: none;
 }
 .figures {
@@ -1722,6 +1685,11 @@ input[type='number']::-webkit-inner-spin-button {
 }
 .rows .row-amt {
   text-align: right;
+}
+/* An amount charged several times: "each" under it, not beside it. */
+.each-amt {
+  display: grid;
+  justify-items: end;
 }
 .row-main {
   display: grid;

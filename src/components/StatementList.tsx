@@ -7,7 +7,7 @@ import { billUnderpaid, priorExpectedDue, sumOfCredits } from '../lib/spend';
 import { chargeTotals, feeLine } from '../lib/charges';
 import { olderBillStatus, type OlderBillStatus } from '../lib/olderBill';
 import { statementNeedsCheck } from '../lib/reconcile';
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import {
   formatDateLabel,
   formatPeriodLabel,
@@ -24,19 +24,34 @@ interface StatementListProps {
   transactions: TransactionRecord[];
   cyclesByPeriod: Map<string, CycleRecord>;
   selectedId: string | null;
+  /** Open this statement, or close it when it is the open one. */
   onSelect: (statementId: string) => void;
+  /** The open statement's transactions, shown under its row. */
+  detail: ReactNode;
 }
 
 /** One row per imported statement: spend (cycle.spend), due date, and the
  * soft warnings — interest already billed, last bill not fully paid. The
- * month is a button that shows its transactions below. */
+ * month is a button that opens its transactions right under it, so the
+ * user never scrolls past the other statements to reach them. */
 function StatementList({
   statements,
   transactions,
   cyclesByPeriod,
   selectedId,
   onSelect,
+  detail,
 }: StatementListProps) {
+  // Opening a statement closes the one above it, which can lift the
+  // clicked row out of view: bring it back once it has rendered. Only
+  // after a click: the newest opens on load, and that never scrolls.
+  const openRow = useRef<HTMLButtonElement>(null);
+  const clicked = useRef(false);
+  useEffect(() => {
+    if (!clicked.current) return;
+    clicked.current = false;
+    openRow.current?.scrollIntoView({ block: 'nearest' });
+  }, [selectedId]);
   return (
     <section className="panel" aria-labelledby="statements-heading">
       <h2 id="statements-heading">Statements</h2>
@@ -95,8 +110,12 @@ function StatementList({
                     className={
                       selected ? 'statement-row selected' : 'statement-row'
                     }
-                    aria-current={selected ? 'true' : undefined}
-                    onClick={() => onSelect(statement.id)}
+                    ref={selected ? openRow : undefined}
+                    aria-expanded={selected}
+                    onClick={() => {
+                      clicked.current = true;
+                      onSelect(statement.id);
+                    }}
                   >
                     <MonthBlock period={statement.period} />
                     <span className="st-main">
@@ -147,6 +166,7 @@ function StatementList({
                     </span>
                   </button>
                 </li>
+                {selected && <li className="statement-detail">{detail}</li>}
                 {missing.map((period) => (
                   <li key={period} className="statement-gap">
                     <MonthBlock period={period} />

@@ -50,7 +50,11 @@ function CardDetail({ cardId, navigate }: CardDetailProps) {
   const [merchantNames, setMerchantNames] = useState<MerchantNameRecord[]>([]);
   // A paid/unpaid write in flight: a double click must not toggle twice.
   const toggling = useRef(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The open statement: undefined until the first load opens the newest;
+  // null once the user closes it, so a reload doesn't open it again.
+  const [selectedId, setSelectedId] = useState<string | null | undefined>(
+    undefined,
+  );
   // The card was deleted (another tab) or the id is stale.
   const [missing, setMissing] = useState(false);
   // 'Card' while loading, so Back/Forward never leaves the previous page's
@@ -80,10 +84,10 @@ function CardDetail({ cardId, navigate }: CardDetailProps) {
       setTransactions(loadedTransactions);
       setCycles(loadedCycles);
       setMerchantNames(loadedNames);
-      // Keep the selection across a refresh while that statement still
-      // exists; otherwise select the newest.
+      // Keep the open statement (or none) across a refresh while it still
+      // exists; otherwise open the newest.
       setSelectedId((current) =>
-        current !== null && loadedStatements.some((s) => s.id === current)
+        current === null || loadedStatements.some((s) => s.id === current)
           ? current
           : (loadedStatements[0]?.id ?? null),
       );
@@ -219,26 +223,28 @@ function CardDetail({ cardId, navigate }: CardDetailProps) {
         statements={statements}
         transactions={transactions}
         cyclesByPeriod={cyclesByPeriod}
-        selectedId={selectedId}
-        onSelect={setSelectedId}
+        selectedId={selectedId ?? null}
+        onSelect={(id) => setSelectedId((open) => (open === id ? null : id))}
+        detail={
+          selected !== undefined && (
+            <StatementTransactions
+              key={selected.id}
+              statement={selected}
+              transactions={transactions
+                .filter((txn) => txn.statementId === selected.id)
+                .sort((a, b) => a.dateISO.localeCompare(b.dateISO))}
+              merchantNames={merchantNames}
+              cycle={cyclesByPeriod.get(selected.period)}
+              priorExpectedDue={priorExpectedDue(
+                selected.period,
+                prior,
+                prior && cyclesByPeriod.get(prior.period),
+              )}
+              onSetPaymentOverride={savePaymentOverride}
+            />
+          )
+        }
       />
-      {selected !== undefined && (
-        <StatementTransactions
-          key={selected.id}
-          statement={selected}
-          transactions={transactions
-            .filter((txn) => txn.statementId === selected.id)
-            .sort((a, b) => a.dateISO.localeCompare(b.dateISO))}
-          merchantNames={merchantNames}
-          cycle={cyclesByPeriod.get(selected.period)}
-          priorExpectedDue={priorExpectedDue(
-            selected.period,
-            prior,
-            prior && cyclesByPeriod.get(prior.period),
-          )}
-          onSetPaymentOverride={savePaymentOverride}
-        />
-      )}
     </div>
   );
 }

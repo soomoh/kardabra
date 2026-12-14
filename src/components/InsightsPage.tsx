@@ -488,36 +488,30 @@ function InsightSections({
           <p className="insights-lead">
             Charged more than once on the same day, for the same amount.
           </p>
-          <div className="table-scroll">
-            <table className="data-table" aria-label="Possible duplicates">
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Merchant</th>
-                  {cardName && <th scope="col">Card</th>}
-                  <th scope="col" className="num">
-                    Times
-                  </th>
-                  <th scope="col" className="num">
-                    Each
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {duplicates.map((d) => (
-                  <tr
-                    key={`${d.cardId}|${d.merchant}|${d.dateISO}|${d.amount}`}
-                  >
-                    <td>{formatDateLabel(d.dateISO)}</td>
-                    <td>{d.merchant}</td>
-                    {cardName && <td>{cardName(d.cardId)}</td>}
-                    <td className="num">{d.count}</td>
-                    <td className="num amount">{formatINR(d.amount)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {/* Rows, not a table: five columns crushed each other on a
+              phone (user, 2026-12-15). */}
+          <ul className="rows" aria-labelledby="duplicates-heading">
+            {duplicates.map((d) => (
+              <li key={`${d.cardId}|${d.merchant}|${d.dateISO}|${d.amount}`}>
+                <span className="row-main">
+                  <span className="row-title">{d.merchant}</span>
+                  <span className="row-meta">
+                    {formatDateLabel(d.dateISO)}, charged {d.count} times
+                    {cardName && (
+                      <span className="inline-card">
+                        , {cardName(d.cardId)}
+                      </span>
+                    )}
+                  </span>
+                </span>
+                {cardLabel?.(d.cardId)}
+                <span className="row-amt amount each-amt">
+                  {formatINR(d.amount)}
+                  <span className="row-meta"> each</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
     </>

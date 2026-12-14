@@ -22,7 +22,6 @@ import {
   type BillsIn,
 } from '../lib/billsIn';
 import CardTile from './CardTile';
-import SettledCardRow from './SettledCardRow';
 import TrendsChart from './TrendsChart';
 import { useDocumentTitle } from './useDocumentTitle';
 import { FlagIcon, XIcon } from './icons';
@@ -96,8 +95,8 @@ function Dashboard({ navigate, notice }: DashboardProps) {
   // Cards with a paid/unpaid write in flight: a double click must not
   // toggle twice (paid, then straight back to unpaid).
   const toggling = useRef(new Set<string>());
-  // Paying moves a card between a tile and a settled row, unmounting the
-  // focused button: once the reload renders, focus that card's new one.
+  // Paying swaps the tile's button (Mark paid / Undo), unmounting the
+  // focused one: once the reload renders, focus that card's new one.
   const focusCardAction = useRef<string | null>(null);
   useEffect(() => {
     const cardId = focusCardAction.current;
@@ -161,15 +160,9 @@ function Dashboard({ navigate, notice }: DashboardProps) {
     );
   }
 
+  // Every card keeps its tile, paid or not: the set of tiles never
+  // reshapes, and on a phone they stay one sideways row (user, 2026-12-15).
   const sorted = sortDashboardCards(entries);
-  // Settled cards (paid, or nothing owed) step back into a compact list;
-  // a card returns to a full tile once a statement with a bill comes in.
-  const tiles = sorted.filter(
-    ({ cycle }) => cycle === null || cycleNeedsPayment(cycle),
-  );
-  const settled = sorted.flatMap(({ card, cycle }) =>
-    cycle !== null && !cycleNeedsPayment(cycle) ? [{ card, cycle }] : [],
-  );
   // Most urgent first, so the first card that needs paying holds the
   // page's one primary action.
   const primaryCardId = sorted.find(
@@ -198,43 +191,22 @@ function Dashboard({ navigate, notice }: DashboardProps) {
         <Headline entries={entries} bills={bills.result} today={bills.today} />
       )}
 
-      {tiles.length > 0 && (
-        <ul className="card-grid" aria-label="Cards to pay">
-          {tiles.map(({ card, cycle }, index) => (
-            <li key={card.id} style={{ '--i': index } as CSSProperties}>
-              <CardTile
-                card={card}
-                cycle={cycle}
-                statementsToCheck={toCheck.get(card.id) ?? 0}
-                primary={card.id === primaryCardId}
-                onTogglePaid={() => {
-                  if (cycle !== null)
-                    void handleTogglePaid(card.id, cycle).catch(reportError);
-                }}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {settled.length > 0 && (
-        <section className="panel settled" aria-labelledby="settled-heading">
-          <h2 id="settled-heading">Nothing to pay</h2>
-          <ul className="settled-list">
-            {settled.map(({ card, cycle }) => (
-              <SettledCardRow
-                key={card.id}
-                card={card}
-                cycle={cycle}
-                statementsToCheck={toCheck.get(card.id) ?? 0}
-                onTogglePaid={() =>
-                  void handleTogglePaid(card.id, cycle).catch(reportError)
-                }
-              />
-            ))}
-          </ul>
-        </section>
-      )}
+      <ul className="card-grid" aria-label="Your cards">
+        {sorted.map(({ card, cycle }, index) => (
+          <li key={card.id} style={{ '--i': index } as CSSProperties}>
+            <CardTile
+              card={card}
+              cycle={cycle}
+              statementsToCheck={toCheck.get(card.id) ?? 0}
+              primary={card.id === primaryCardId}
+              onTogglePaid={() => {
+                if (cycle !== null)
+                  void handleTogglePaid(card.id, cycle).catch(reportError);
+              }}
+            />
+          </li>
+        ))}
+      </ul>
 
       {statementCount >= MIN_STATEMENTS_FOR_TRENDS && trends !== null && (
         <TrendsChart trends={trends} />

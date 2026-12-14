@@ -10,7 +10,7 @@ async function importFourMonths(page: Page) {
   await page.goto('/#/import');
   await page.locator('#statement-file-input').setInputFiles(insightsStatements);
   await page.getByRole('button', { name: 'Import 4 statements' }).click();
-  await expect(page.locator('.card-grid, .settled-list').first()).toBeVisible();
+  await expect(page.locator('.card-grid')).toBeVisible();
 }
 
 test('insights answer from the statements, over the chosen months', async ({
@@ -80,7 +80,7 @@ test('insights answer from the statements, over the chosen months', async ({
   await expect(page.getByText(/more than 30% of a limit/)).toBeVisible();
 
   await expect(
-    page.getByRole('table', { name: 'Possible duplicates' }),
+    page.getByRole('list', { name: 'Possible duplicates' }),
   ).toContainText('COOL COFFEE');
 
   // The last 3 months leave July out.
