@@ -989,6 +989,9 @@ input[type='number']::-webkit-inner-spin-button {
   margin-bottom: var(--s4);
 }
 .tile-link {
+  /* The button below is bottom-anchored: on the tallest tile its auto
+   * margin is zero, so the gap must come from here (as .tile-notes). */
+  margin-bottom: var(--s4);
   font-size: var(--text-sm);
   font-weight: 650;
 }

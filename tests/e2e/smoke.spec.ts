@@ -831,3 +831,19 @@ test('report this problem: the report, then an anonymized layout copy', async ({
   expect(text).not.toContain('QUENTIN');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+// The tile's Import link sat against Mark paid on a "not known if paid"
+// tile (user, 2026-12-14): the button's auto margin is zero on the tallest.
+test('a tile’s import link keeps clear of its Mark paid button', async ({
+  page,
+}) => {
+  await page.goto('/#/import');
+  await page.locator('#statement-file-input').setInputFiles(fixture);
+  await page.getByRole('button', { name: /^Import \d+ statements?$/ }).click();
+  await expect(page.locator('.card-grid')).toBeVisible();
+  const link = page.getByRole('link', { name: /^Import a newer statement/ });
+  const button = page.getByRole('button', { name: /^Mark paid/ });
+  const linkBox = (await link.boundingBox())!;
+  const buttonBox = (await button.boundingBox())!;
+  expect(buttonBox.y - (linkBox.y + linkBox.height)).toBeGreaterThanOrEqual(12);
+});

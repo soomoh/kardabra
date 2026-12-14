@@ -318,10 +318,53 @@ describe('billsIn: which cards are counted', () => {
       nudges: [
         {
           text: 'Axis’s November statement usually comes by the 18th.',
-          importCard: 'Axis',
+          importLink: {
+            words: 'Import it',
+            label: 'Import it, Axis’s statement',
+          },
         },
       ],
     });
+  });
+
+  // Two late cards gave two near-identical lines (user, 2026-12-14).
+  it('several cards late for one month share one nudge', () => {
+    const late = (names: string[], all: string[]) =>
+      billsInCopy(
+        billsIn(
+          all.map((n) => card(n)),
+          all.flatMap((n) =>
+            names.includes(n)
+              ? statements(n, '2025-09-18', '2025-10-18')
+              : statements(n, '2025-10-03', '2025-11-03'),
+          ),
+          [],
+          '2025-11-22',
+        ),
+        '2025-11-22',
+      ).nudges;
+    const link = {
+      words: 'Import them',
+      label: 'Import them, November statements',
+    };
+    expect(late(['A', 'B'], ['A', 'B', 'C'])).toEqual([
+      {
+        text: 'November statements for 2 cards should be available.',
+        importLink: link,
+      },
+    ]);
+    expect(late(['A', 'B'], ['A', 'B'])).toEqual([
+      {
+        text: 'November statements for both cards should be available.',
+        importLink: link,
+      },
+    ]);
+    expect(late(['A', 'B', 'C'], ['A', 'B', 'C'])).toEqual([
+      {
+        text: 'November statements for all 3 cards should be available.',
+        importLink: link,
+      },
+    ]);
   });
 
   it('a just-expected statement is not late yet: no nudge', () => {
@@ -346,7 +389,10 @@ describe('billsIn: which cards are counted', () => {
     expect(billsInCopy(result, '2025-12-03').nudges).toEqual([
       {
         text: 'Axis’s November statement usually comes by the 28th.',
-        importCard: 'Axis',
+        importLink: {
+          words: 'Import it',
+          label: 'Import it, Axis’s statement',
+        },
       },
     ]);
   });

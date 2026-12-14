@@ -176,11 +176,12 @@ export interface PaymentLine {
   overdue: boolean;
 }
 
-/** A timely update below the headline. `importCard` names the card whose
- * statement to import: the line ends with an Import link for it. */
+/** A timely update below the headline. With `importLink`, the line ends
+ * with a link to Import: its visible words, and its accessible name (the
+ * words first, then what it imports, so tiles' links can be told apart). */
 export interface Nudge {
   text: string;
-  importCard?: string;
+  importLink?: { words: string; label: string };
 }
 
 /** The headline's words, each its own short line so they read as separate
@@ -227,16 +228,51 @@ export function billsInCopy(result: BillsIn, todayISO: string): BillsInCopy {
     ...result.undatedUnpaid.map((card) => ({
       text: `${card.nickname}’s due date isn’t known. Check its statement.`,
     })),
-    // Worded as a habit, not a claim: a bank may skip a month with no
-    // spend, and then no statement is coming at all.
-    ...awaited
-      .filter((a) => a.late)
-      .map((a) => ({
-        text: `${a.card.nickname}’s ${monthName(a.expectedISO.slice(0, 7))} statement usually comes by the ${ordinal(a.usualDay)}.`,
-        importCard: a.card.nickname,
-      })),
+    ...lateNudges(
+      awaited.filter((a) => a.late),
+      cardCount,
+    ),
   ];
   return { payment, count, nudges };
+}
+
+/** One line per month of late statements. A lone card is named, with its
+ * usual day, worded as a habit, not a claim: a bank may skip a month with
+ * no spend, and then no statement is coming at all. Several cards late for
+ * the same month share one line (user, 2026-12-14), so the nudges never
+ * outgrow the headline. `cardCount` tells "all" from some. */
+function lateNudges(late: AwaitedBill[], cardCount: number): Nudge[] {
+  const byMonth = new Map<string, AwaitedBill[]>();
+  for (const a of late) {
+    const month = a.expectedISO.slice(0, 7);
+    byMonth.set(month, [...(byMonth.get(month) ?? []), a]);
+  }
+  return [...byMonth].map(([month, group]) => {
+    const name = monthName(month);
+    if (group.length === 1) {
+      const { card, usualDay } = group[0];
+      return {
+        text: `${card.nickname}’s ${name} statement usually comes by the ${ordinal(usualDay)}.`,
+        importLink: {
+          words: 'Import it',
+          label: `Import it, ${card.nickname}’s statement`,
+        },
+      };
+    }
+    const cards =
+      group.length < cardCount
+        ? `${group.length} cards`
+        : group.length === 2
+          ? 'both cards'
+          : `all ${group.length} cards`;
+    return {
+      text: `${name} statements for ${cards} should be available.`,
+      importLink: {
+        words: 'Import them',
+        label: `Import them, ${name} statements`,
+      },
+    };
+  });
 }
 
 /** The due badge, read top to bottom as one sentence: a caption, the big

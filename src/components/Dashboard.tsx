@@ -293,16 +293,16 @@ function Headline({
         // Nudges can repeat (two cards may share a nickname); order is stable.
         <li key={index}>
           {nudge.text}
-          {nudge.importCard !== undefined && (
+          {nudge.importLink !== undefined && (
             <>
               {' '}
               <a
                 className="hero-link"
                 href={routeHash({ name: 'import' })}
                 // Visible words first, so voice control can say them.
-                aria-label={`Import it, ${nudge.importCard}’s statement`}
+                aria-label={nudge.importLink.label}
               >
-                Import it
+                {nudge.importLink.words}
               </a>
             </>
           )}
