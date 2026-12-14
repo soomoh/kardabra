@@ -19,14 +19,14 @@ const fontData = readFileSync(font).toString('base64');
 const out = fileURLToPath(new URL('../public/icons/', import.meta.url));
 mkdirSync(out, { recursive: true });
 
-// --primary and --surface from src/tokens.css (light theme).
-const GREEN = '#23523a';
-const CREAM = '#f8f0dc';
+// --primary and --on-primary from src/tokens.css (light theme).
+const CORAL = '#eb5e43';
+const INK = '#3e0500';
 
 const page = (size) => `<!doctype html><html><head><style>
 @font-face { font-family: B; src: url('data:font/woff2;base64,${fontData}') format('woff2'); font-weight: 200 800; }
 html, body { margin: 0; }
-div { width: ${size}px; height: ${size}px; background: ${GREEN}; color: ${CREAM};
+div { width: ${size}px; height: ${size}px; background: ${CORAL}; color: ${INK};
   display: grid; place-items: center; font: 700 ${Math.round(size * 0.62)}px/1 B; }
 span { transform: translateY(-3%); }
 </style></head><body><div><span>K</span></div></body></html>`;
