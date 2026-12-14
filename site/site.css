@@ -790,11 +790,18 @@ small {
   .tile .m {
     grid-row: 1;
   }
+  /* Date and countdown on two lines at the left, the button beside them. */
   .tile .k {
-    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .tile .k .sep {
+    display: block;
+    height: 0;
+    margin: 0;
   }
   .tile .pill {
     grid-row: 2;
+    align-self: end;
   }
   .site main {
     gap: 64px;
