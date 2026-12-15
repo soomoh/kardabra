@@ -410,6 +410,16 @@
   --on-field-plum: #3c0029;
   --field-gold: #fcd983;
   --on-field-gold: #251a00;
+  /* Section headings: navy, a step apart from the body ink (coral text
+   * at this tone reads as an error). 8.6:1 on panel. */
+  --heading: var(--secondary);
+  /* An open statement: one block in the selected blue, its days banded
+   * a step lighter. Light green money-in fails on any blue tint
+   * (3.6-3.9:1), so it takes a darker green there: 5.1:1 on the block,
+   * 5.5:1 on the bands. */
+  --open: var(--secondary-container);
+  --open-band: #e3ecff;
+  --ok-on-open: #276a40;
   --tint-shadow: 0 8px 24px
     color-mix(in oklab, var(--on-surface) 12%, transparent);
 }
@@ -501,4 +511,11 @@
   --on-field-plum: #ffd8ec;
   --field-gold: #f0c03e;
   --on-field-gold: #312400;
+  /* Section headings in coral, apart from the cream body text. */
+  --heading: var(--primary);
+  /* Open statement: a deeper step of the selected blue, days banded in
+   * the full blue; cream text 9.1:1 on it, 7.6:1 on the bands. */
+  --open: #263a68;
+  --open-band: var(--secondary-container);
+  --ok-on-open: var(--ok);
 }

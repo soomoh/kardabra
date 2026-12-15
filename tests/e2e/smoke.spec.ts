@@ -516,15 +516,64 @@ test('a missing month is shown, and an older bill claims only what is known', as
   await expect(
     opened.getByRole('heading', { name: 'Aug 2025 transactions' }),
   ).toBeInViewport();
-  // In the list, straight after August's row.
-  expect(
-    await augustRow.evaluate(
-      (row) => row.closest('li')?.nextElementSibling?.className,
-    ),
-  ).toBe('statement-detail');
+  // Straight under August's row, in one block with it: the row and its
+  // transactions share the block's colour (user, 2026-12-15).
+  // Buttons fade their colour: read it once the fade is done.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== 'running'),
+  );
+  const block = page.locator('.statement-open');
+  await expect(block.locator('.statement-row')).toHaveText(/^Aug/);
+  await expect(block.locator('.statement-detail')).toHaveCount(1);
+  const colours = await block.evaluate((li) => {
+    const bg = (el: Element) => getComputedStyle(el).backgroundColor;
+    return {
+      block: bg(li),
+      row: bg(li.querySelector('.statement-row')!),
+      detail: bg(li.querySelector('.statement-detail')!),
+      closed: bg(
+        document.querySelector('li:not(.statement-open) > .statement-row')!,
+      ),
+    };
+  });
+  expect(colours.row).toBe('rgba(0, 0, 0, 0)');
+  expect(colours.detail).toBe('rgba(0, 0, 0, 0)');
+  expect(colours.block).not.toBe(colours.closed);
   await augustRow.click();
   await expect(opened).toHaveCount(0);
   await expect(augustRow).toHaveAttribute('aria-expanded', 'false');
+
+  // On a phone, every month's short name fits its column on one line
+  // ("May" broke in two, user 2026-12-15).
+  await page.setViewportSize({ width: 360, height: 800 });
+  const overflowing = await augustRow.locator('.st-month b').evaluate((b) => {
+    const lineHeight = b.getBoundingClientRect().height;
+    const column = b.parentElement!;
+    const bad: string[] = [];
+    for (const name of [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ]) {
+      b.textContent = name;
+      if (
+        b.getBoundingClientRect().height > lineHeight * 1.2 ||
+        b.getBoundingClientRect().width > column.getBoundingClientRect().width
+      )
+        bad.push(name);
+    }
+    return bad;
+  });
+  expect(overflowing).toEqual([]);
 });
 
 test('Back, Forward and refresh keep the page; unknown routes show the dashboard', async ({

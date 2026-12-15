@@ -41,9 +41,22 @@ test('insights answer from the statements, over the chosen months', async ({
   await merchant(/^Amazon/)
     .locator('summary')
     .click();
-  const amazonLines = page.getByRole('table', { name: 'Amazon: lines' });
-  await expect(amazonLines.getByRole('row')).toHaveCount(5); // header + 4
+  const amazonLines = page.getByRole('list', { name: 'Amazon: lines' });
+  await expect(amazonLines.getByRole('listitem')).toHaveCount(4);
   await expect(amazonLines).toContainText('+₹200.00');
+  // On a phone the bank's wording keeps most of the row: it was crushed
+  // into a narrow table column (user, 2026-12-15).
+  await page.setViewportSize({ width: 360, height: 800 });
+  const share = await amazonLines
+    .locator('li')
+    .first()
+    .evaluate(
+      (li) =>
+        li.querySelector('.line-payee')!.getBoundingClientRect().width /
+        li.getBoundingClientRect().width,
+    );
+  expect(share).toBeGreaterThan(0.5);
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   const subs = page.getByRole('list', { name: 'Subscriptions' });
   await expect(
@@ -71,7 +84,7 @@ test('insights answer from the statements, over the chosen months', async ({
     .locator('summary')
     .click();
   await expect(
-    page.getByRole('table', { name: 'Other fees: lines' }),
+    page.getByRole('list', { name: 'Other fees: lines' }),
   ).toContainText('LATE PAYMENT FEE');
   // The DCC markup recurs monthly but is a charge, not a subscription.
   await expect(subs).not.toContainText('DCC');

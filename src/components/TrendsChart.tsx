@@ -609,7 +609,13 @@ function LegendChip({ series, colorVar, dimmed, onToggle }: LegendChipProps) {
  * table that already shows everything. */
 function TrendsTable({ trends }: { trends: MonthlyTrends }) {
   return (
-    <div className="table-scroll">
+    // Focusable, so a keyboard can scroll it when the cards don't fit.
+    <div
+      className="table-scroll"
+      tabIndex={0}
+      role="region"
+      aria-label="Monthly spend by card, scrollable"
+    >
       <table className="data-table" aria-label="Monthly spend by card">
         <thead>
           <tr>

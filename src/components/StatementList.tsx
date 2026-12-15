@@ -105,11 +105,12 @@ function StatementList({
             const fees = feeLine(charges.interest, charges.late);
             return (
               <Fragment key={statement.id}>
-                <li>
+                {/* An open statement and its transactions share one
+                    tinted block, so it stands apart from the closed rows
+                    around it. */}
+                <li className={selected ? 'statement-open' : undefined}>
                   <button
-                    className={
-                      selected ? 'statement-row selected' : 'statement-row'
-                    }
+                    className="statement-row"
                     ref={selected ? openRow : undefined}
                     aria-expanded={selected}
                     onClick={() => {
@@ -165,8 +166,8 @@ function StatementList({
                       <span className="muted">spent</span>
                     </span>
                   </button>
+                  {selected && <div className="statement-detail">{detail}</div>}
                 </li>
-                {selected && <li className="statement-detail">{detail}</li>}
                 {missing.map((period) => (
                   <li key={period} className="statement-gap">
                     <MonthBlock period={period} />

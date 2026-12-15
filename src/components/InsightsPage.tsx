@@ -629,32 +629,22 @@ function LinesRow({
         {figure}
         {bar}
       </summary>
-      <div className="table-scroll">
-        <table className="data-table" aria-label={`${label}: lines`}>
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col">On the statement</th>
-              {cardName && <th scope="col">Card</th>}
-              <th scope="col" className="num">
-                Amount
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((t) => (
-              <tr key={t.id}>
-                <td>{formatDateLabel(t.dateISO)}</td>
-                <td>{t.payee}</td>
-                {cardName && <td>{cardName(t.cardId)}</td>}
-                <td className="num">
-                  <CostAmount value={-t.amount} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {/* Rows, not a table: four columns crushed the bank's wording into
+          a narrow column on a phone (user, 2026-12-15). */}
+      <ul className="line-rows" aria-label={`${label}: lines`}>
+        {lines.map((t) => (
+          <li key={t.id}>
+            <span className="row-main">
+              <span className="line-payee">{t.payee}</span>
+              <span className="row-meta">
+                {formatDateLabel(t.dateISO)}
+                {cardName && `, ${cardName(t.cardId)}`}
+              </span>
+            </span>
+            <CostAmount value={-t.amount} />
+          </li>
+        ))}
+      </ul>
       {after}
     </details>
   );

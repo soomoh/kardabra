@@ -793,6 +793,12 @@ input[type='number']::-webkit-inner-spin-button {
 .panel > h2 {
   margin-bottom: var(--s4);
 }
+/* Section headings stand apart from the body text by colour as well as
+   face and size. */
+.panel h2,
+.panel h3 {
+  color: var(--heading);
+}
 .panel-head {
   display: flex;
   flex-wrap: wrap;
@@ -1229,18 +1235,21 @@ input[type='number']::-webkit-inner-spin-button {
   background: var(--inset);
   box-shadow: inset 0 0 0 2px var(--outline-variant);
 }
-.statement-row.selected {
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
+.statement-open {
+  border-radius: var(--r-row);
+  background: var(--open);
+  --inset: var(--open-band);
+  --ok: var(--ok-on-open);
 }
-.statement-row.selected .muted {
-  color: inherit;
-  opacity: 0.85;
+.statement-open > .statement-row {
+  background: none;
 }
-/* The open statement's transactions, right under its row; the gap
-   below sets them apart from the next statement. */
+.statement-open > .statement-row:hover {
+  box-shadow: inset 0 0 0 2px var(--outline);
+}
+/* The open statement's transactions, under its row in the same block. */
 .statement-detail {
-  padding: var(--s3) var(--s1) var(--s5);
+  padding: var(--s2) var(--s4) var(--s5);
 }
 /* A month with no statement: a dashed placeholder, not a row. */
 .statement-gap {
@@ -1251,6 +1260,9 @@ input[type='number']::-webkit-inner-spin-button {
   display: grid;
   justify-items: center;
   color: var(--ink-2);
+  /* The page breaks long words anywhere; a month name never breaks. */
+  overflow-wrap: normal;
+  white-space: nowrap;
   font-size: var(--text-xs);
   line-height: 1.1;
 }
@@ -1258,10 +1270,6 @@ input[type='number']::-webkit-inner-spin-button {
   color: var(--ink);
   font: 760 1.5rem / 1.05 var(--font-head);
   letter-spacing: -0.02em;
-}
-.statement-row.selected .st-month,
-.statement-row.selected .st-month b {
-  color: inherit;
 }
 .st-main {
   display: grid;
@@ -1306,7 +1314,11 @@ input[type='number']::-webkit-inner-spin-button {
 @media (max-width: 720px) {
   .statement-row,
   .statement-gap {
-    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: var(--s3);
+  }
+  .st-month b {
+    font-size: var(--text-xl);
   }
   .st-amt {
     display: flex;
@@ -1790,11 +1802,34 @@ div.cost-row > span:first-child {
   font-weight: 650;
   text-align: right;
 }
-.cost-row > .table-scroll,
 .cost-row > .merchant-renames {
   padding: 0 var(--s3) var(--s3);
   color: var(--ink-2);
   font-size: var(--text-sm);
+}
+/* The lines behind a figure: the bank's wording gets the width, the date
+   (and card) under it, the amount right. */
+.line-rows {
+  display: grid;
+  margin: 0;
+  padding: 0 var(--s3) var(--s3) calc(var(--s3) + 15px);
+  list-style: none;
+}
+.line-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  padding: 6px 0;
+}
+.line-payee {
+  color: var(--ink);
+  font-size: var(--text-sm);
+}
+.line-rows .amount {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
 }
 .money-in {
   color: var(--ok);
